@@ -103,3 +103,26 @@ def test_non_truck_vehicle_class_limits_not_imported():
     assert parse_key("maxheight:motorcar") is None
     assert parse_key("maxweight:hgv").variant == "hgv"
     assert parse_key("maxweight:goods:conditional").variant == "goods:conditional"
+
+
+# ---- hgv=* access (kind hgv_access): raw value kept, value always None; the engine reads rawValue
+def test_hgv_access_rows_keep_raw_value_and_direction():
+    r = rows({"hgv": "no", "hgv:forward": "destination", "hgv:backward": "yes"})
+    assert sorted((x[1], x[2], x[3], x[5], x[7]) for x in r) == [
+        ("hgv_access", None, "backward", None, "yes"), ("hgv_access", None, "both", None, "no"),
+        ("hgv_access", None, "forward", None, "destination")]
+
+
+def test_hgv_conditional_own_row_never_reads_as_plain_no():
+    r = rows({"hgv:conditional": "no @ (22:00-06:00); delivery @ (Mo-Fr 07:00-09:00)"})
+    assert [(x[1], x[2], x[5], x[8]) for x in r] == [("hgv_access", "conditional", None, "22:00-06:00"),
+                                                      ("hgv_access", "conditional", None, "Mo-Fr 07:00-09:00")]
+    assert all(x[7] == "no @ (22:00-06:00); delivery @ (Mo-Fr 07:00-09:00)" for x in r)  # full text: UNKNOWN
+    assert rows({"hgv:forward:conditional": "no @ wet"})[0][2:4] == ("conditional", "forward")
+
+
+def test_hgv_other_subkeys_and_nodes_not_imported():
+    assert rows({"hgv:note": "x", "hgv:national_network": "yes", "maxweight:hgv": "15"}) == [
+        ("maxweight:hgv", "maxweight", "hgv", "both", None, 15.0, None, "15", None)]
+    assert list(limit_rows_from_tags({"hgv": "no", "maxheight": "4"}, access=False))[0][0].kind == "maxheight"
+    assert len(list(limit_rows_from_tags({"hgv": "no"}, access=False))) == 0

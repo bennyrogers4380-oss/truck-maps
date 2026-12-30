@@ -27,7 +27,7 @@ row; the engine applies the lowest that applies.
 | Field | Always present | Meaning |
 |---|---|---|
 | `id` | yes | stable row id (`<sourceId>:<kind>:w<way>:<variant or ->:<direction>[:<part>][:n<node>]`) |
-| `kind` | yes | `maxheight`, `maxweight` (gross), `maxaxleload` (single axle), `max_axle_group`, `maxwidth`, `maxlength` |
+| `kind` | yes | `maxheight`, `maxweight` (gross), `maxaxleload` (single axle), `max_axle_group`, `maxwidth`, `maxlength`, `hgv_access` (below) |
 | `value` | yes | metres / tonnes, or `null` = UNKNOWN (`default`, `none`, `inf`, unparseable). Never "no limit". |
 | `rawValue` | yes | exact source text, e.g. `13'6"`, `default` |
 | `rawTag` | OSM rows | exact key, e.g. `maxheight:physical`, `maxweight:hgv:forward`; `node/<id>:maxheight` for a tag on a node of the way |
@@ -41,6 +41,14 @@ row; the engine applies the lowest that applies.
 | `confidence` | yes | `high` / `medium` / `low` |
 | `matchMethod` | yes | `osm_native`, `crossing`, `structure_id`, `manual` (SCHEMA.md; never nearest-point snapping) |
 | `osmWayVersion` | OSM rows | way version the value was read from |
+
+`hgv_access` rows are OSM `hgv=*` truck access on the way: `value` is always `null` and `rawValue` is the exact tag
+text, which the engine reads (`no` = no trucks, `yes` / `designated` = allowed, anything else such as `delivery`,
+`destination`, `permissive` or per-lane `yes|no|no` = UNKNOWN). `hgv:forward` / `hgv:backward` give `direction`.
+`hgv:conditional` is its own row per `VALUE @ (CONDITION)` part with `variant: "conditional"`, `condition` set,
+confidence `low` and `rawValue` = the full tag text (so it never reads as a plain `no` or `yes`: UNKNOWN).
+`hgv:lanes` has `variant: "lanes"`. Other `hgv:*` sub-keys are not imported, and neither are `hgv` tags on nodes
+(barriers): those are not spread onto every way through the node. SEQ 2026-12-29: 788 rows on 735 ways.
 
 Non-OSM clearances (TMR structure clearances, BCC, Queensland Rail) matched by `crossing` appear here on the
 **road driven under** the structure, with `kind: "maxheight"`.

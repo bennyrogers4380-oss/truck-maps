@@ -184,3 +184,45 @@ def test_osm_crossings_rules(tmp_path):
     assert r[(100, "maxheight")] is None                      # default -> UNKNOWN
     assert r[(100, "maxweight")] == 20.0                      # a bridge keeps its own limits
     assert r[(200, "maxheight:physical")] == 4.3
+
+
+HGV_XML = """<?xml version='1.0' encoding='UTF-8'?>
+<osm version="0.6" generator="truck-maps test fixture">
+ <node id="1" version="1" lat="-27.5000" lon="153.0000"/>
+ <node id="2" version="1" lat="-27.5000" lon="153.0100"><tag k="barrier" v="gate"/><tag k="hgv" v="no"/></node>
+ <node id="3" version="1" lat="-27.5000" lon="153.0200"/>
+ <way id="800" version="3">
+  <nd ref="1"/><nd ref="2"/>
+  <tag k="highway" v="residential"/><tag k="hgv" v="no"/><tag k="hgv:conditional" v="yes @ (06:00-18:00)"/>
+ </way>
+ <way id="801" version="1">
+  <nd ref="2"/><nd ref="3"/>
+  <tag k="highway" v="tertiary"/><tag k="hgv:forward" v="destination"/>
+ </way>
+</osm>
+"""
+
+
+def test_hgv_access_loaded_and_exported(tmp_path):
+    f = tmp_path / "hgv.osm"
+    f.write_text(HGV_XML, encoding="utf-8")
+    p = tmp_path / "l.gpkg"
+    con = gpkg.open_store(p)
+    insert_source(con, OSM)
+    load_osm(con, f, OSM, tmp_path / "idx", log=lambda *a: None)
+    con.commit()
+    con.close()
+    pub = public.build_public(p, tmp_path / "p.gpkg", log=lambda *a: None)
+    doc = json.loads(public.export_json(pub, tmp_path / "o", log=lambda *a: None).read_text(encoding="utf-8"))
+    r800 = sorted(doc["ways"]["800"]["r"], key=lambda x: x["id"])
+    assert [(x["id"], x["kind"], x["value"], x["rawValue"], x["rawTag"], x["direction"], x.get("variant"))
+            for x in r800] == [
+        ("osm-test:hgv_access:w800:-:both", "hgv_access", None, "no", "hgv", "both", None),
+        ("osm-test:hgv_access:w800:conditional:both:0", "hgv_access", None, "yes @ (06:00-18:00)",
+         "hgv:conditional", "both", "conditional")]
+    assert r800[1]["condition"] == "06:00-18:00" and r800[1]["confidence"] == "low"
+    assert r800[0]["osmWayVersion"] == 3 and r800[0]["matchMethod"] == "osm_native"
+    r801 = doc["ways"]["801"]["r"]
+    assert [(x["kind"], x["rawValue"], x["direction"]) for x in r801] == [("hgv_access", "destination", "forward")]
+    # hgv=no on a gate node is not spread onto the ways through it
+    assert all("n2" not in x["id"] for x in r800 + r801)

@@ -21,7 +21,10 @@ BASE_KEYS: dict[str, tuple[str, str | None, str]] = {
     "maxweightrating": ("maxweight", None, "mass"),  # stored as variant 'weightrating'
     "maxaxleload": ("maxaxleload", None, "mass"),
     "maxbogieweight": ("max_axle_group", "tandem", "mass"),
+    "hgv": ("hgv_access", None, "access"),  # OSM truck access (EXPORT.md): raw value kept, value always None
 }
+# sub-keys read on 'hgv' (access) keys; any other sub-key (e.g. a network or note key) is not an access tag
+HGV_PARTS = {"forward", "backward", "conditional", "lanes"}
 DIRECTIONS = {"forward", "backward"}
 # sub-keys that describe a tag rather than give a limit: not imported as limit rows
 META_PARTS = {"note", "source", "description", "fixme", "url", "date", "check_date", "survey", "start_date",
@@ -60,6 +63,8 @@ def parse_key(key: str) -> TagKey | None:
     if base not in BASE_KEYS:
         return None
     rest = parts[1:]
+    if base == "hgv" and any(p not in HGV_PARTS for p in rest):
+        return None
     if any(p in META_PARTS or p in NON_TRUCK_CLASSES for p in rest):
         return None
     direction = "both"
@@ -166,7 +171,19 @@ def parse_value(raw: str, key: TagKey) -> list[ParsedValue]:
 
     Plain tags: one row. Several ';' values: one row with the lowest value if all parse, else None (UNKNOWN).
     ':conditional' tags: one row per 'VALUE @ (CONDITION)' part.
+    Access ('hgv') tags: value is always None; the engine reads raw_value (yes/designated, no, anything else
+    UNKNOWN). raw_value is the full tag text, so a conditional 'no @ (22:00-06:00)' never reads as a plain 'no'.
     """
+    if key.quantity == "access":
+        if key.conditional:
+            out = []
+            for i, part in enumerate(split_semicolons(raw)):
+                cond = part.split("@", 1)[1].strip() if "@" in part else ""
+                if cond.startswith("(") and cond.endswith(")"):
+                    cond = cond[1:-1].strip()
+                out.append(ParsedValue(None, None, raw, cond or "(unparsed)", i))
+            return out
+        return [ParsedValue(None, None, raw, None, 0)]
     if key.conditional:
         rows = []
         for i, part in enumerate(split_semicolons(raw)):
@@ -200,11 +217,12 @@ def parse_value(raw: str, key: TagKey) -> list[ParsedValue]:
     return [ParsedValue(None, None, raw, None, 0)]
 
 
-def limit_rows_from_tags(tags: dict[str, str]):
-    """Yield (TagKey, ParsedValue) for every limit tag in an OSM tag dict."""
+def limit_rows_from_tags(tags: dict[str, str], access: bool = True):
+    """Yield (TagKey, ParsedValue) for every limit tag in an OSM tag dict. access=False skips 'hgv' access keys
+    (used for tags on nodes: an access tag on one node is a barrier, not a rule for every way through it)."""
     for k, v in tags.items():
         key = parse_key(k)
-        if key is None:
+        if key is None or (not access and key.kind == "hgv_access"):
             continue
         for pv in parse_value(v, key):
             yield key, pv
