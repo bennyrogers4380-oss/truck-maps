@@ -167,13 +167,21 @@ d('R5 provenance on every restriction', () => {
 });
 
 d('Over vs under (SPEC routing 4, only what SPEC says so far)', () => {
-  it('V-04 height limit on a structure only applies to the road passing under it', async () => {
-    const low = r({ osmWayId: 900000030, kind: 'maxheight', value: 3.0 });
-    const onTop = await engine.checkRoute([bridge(900000030)], rigid,
-      ok([low, r({ osmWayId: 900000030, kind: 'maxweight', value: 40 })]));
-    expect(onTop.status).toBe('NO_KNOWN_RESTRICTION');
-    const below = await engine.checkRoute([under(900000031, 900000030)], rigid, ok([low]));
-    expect(below.status).toBe('BLOCKED');
+  // OSM: maxheight tagged on a way limits traffic ON that way. On a bridge that means trusses, towers or
+  // portals over the deck (real SEQ case: Walter Taylor Bridge, way 5979167, maxheight=4.6). It must apply
+  // to vehicles driving over the bridge. Applying it to the road underneath as well only over-blocks
+  // (allowed) until item 4 of the brief says how under-clearance is stored. (QA, 2026-12-30)
+  it('V-04 a bridge\'s own maxheight applies to vehicles driving over it', async () => {
+    const res = await engine.checkRoute([bridge(900000030)], rigid, ok([
+      r({ osmWayId: 900000030, kind: 'maxheight', value: 3.0 }),
+      r({ osmWayId: 900000030, kind: 'maxweight', value: 40 }),
+    ]));
+    expect(res.status).toBe('BLOCKED');
+  });
+  it('V-04 a structure\'s maxheight applies to the road passing under it', async () => {
+    const res = await engine.checkRoute([under(900000031, 900000030)], rigid,
+      ok([r({ osmWayId: 900000030, kind: 'maxheight', value: 3.0 })]));
+    expect(res.status).toBe('BLOCKED');
   });
   it('V-04 mass limit on a bridge does not apply to the road passing under it', async () => {
     const res = await engine.checkRoute([under(900000032, 900000033)], semi, ok([
