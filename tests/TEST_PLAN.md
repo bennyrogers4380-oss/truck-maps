@@ -217,6 +217,10 @@ Other brief items that need tests (routing logic and App):
 | Compare up to 3 routes by time, distance, unknown count | UX-20 | have (criteria) |
 
 ### Gaps against the current contract (`tests/safety/contract.ts`, engine on main)
+Specs written 2026-12-30 (contract v2, agreed with the lead): G1-G4, G6, G7 in `tests/safety/brief.test.ts`
+(S-, C-, A-, O-, N-, R- IDs), G5 engine side there (U-01/02) and the derivation in `tests/pipeline/test_passes_under.py`
+(pytest, skips until `pipeline/passes_under.py` exists). On main's engine: 22 fail until M2 (the gaps), the rest pass.
+G3 changed R3-03: `maxaxleload` is now the single-axle limit. G8 and G9 need the routing API (A/E level).
 - **G1 Per-segment result (item 8).** `RouteResult` has route-level `status` plus findings per restriction. Add
   `segments: { edgeIndex, osmWayId, status: 'PASS'|'BLOCKED'|'UNKNOWN', reasons: string[], sources: Provenance[] }[]`.
   There must be exactly one entry per input edge, in order. A check failure on a segment = UNKNOWN. PASS needs every

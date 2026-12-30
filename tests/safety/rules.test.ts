@@ -73,7 +73,7 @@ d('R3 exceeded known limit blocks, no override', () => {
     expect(res.status).toBe('BLOCKED');
   });
   it.each([
-    ['maxweight', 20], ['maxaxleload', 15], ['maxwidth', 2.4], ['maxlength', 10],
+    ['maxweight', 20], ['maxaxleload', 5], ['maxwidth', 2.4], ['maxlength', 10],
   ] as const)('R3-03 %s exceeded => BLOCKED with the element named', async (kind, value) => {
     const edge = kind === 'maxweight' || kind === 'maxaxleload' ? bridge(900000014) : road(900000014);
     const res = await engine.checkRoute([edge], rigid, ok([r({ osmWayId: 900000014, kind, value })]));

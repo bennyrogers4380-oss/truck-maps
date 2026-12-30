@@ -19,12 +19,15 @@ export const bridge = (id: number) => road(id, { isBridge: true });
 export const under = (id: number, structure: number) => road(id, { passesUnder: [structure] });
 
 export const rigid: Vehicle = {
-  type: 'rigid', heightM: 4.3, widthM: 2.5, lengthM: 12.5, grossMassT: 22, axleGroupMassesT: [6, 16],
+  type: 'rigid', heightM: 4.3, widthM: 2.5, lengthM: 12.5, grossMassT: 22,
+  axleGroups: [{ type: 'single', axles: 1, massT: 6 }, { type: 'tandem', axles: 2, massT: 16 }],
 };
 export const semi: Vehicle = {
-  type: 'semi', heightM: 4.3, widthM: 2.5, lengthM: 19, grossMassT: 42.5, axleGroupMassesT: [6, 16.5, 20],
+  type: 'semi', heightM: 4.3, widthM: 2.5, lengthM: 19, grossMassT: 42.5,
+  axleGroups: [{ type: 'single', axles: 1, massT: 6 }, { type: 'tandem', axles: 2, massT: 16.5 }, { type: 'tri', axles: 3, massT: 20 }],
 };
 
 export const ok = (rs: Restriction[]) => async () => rs;
+// Synthetic masses for tests only; not NHVR mass limits.
 export const failing = async (): Promise<Restriction[]> => { throw new Error('store unavailable (fixture)'); };
 export const hanging = () => new Promise<Restriction[]>(() => { /* never resolves */ });
