@@ -160,6 +160,14 @@ Phone / cab mount (driving):
   in settings and are remembered.
 - UX-09 Screen stays awake during navigation (Wake Lock), and the app says so if it can't.
 - UX-10 Works at 200 % font size / browser zoom without hiding the status.
+- UX-11 Most routes will be UNKNOWN_ITEMS (bridge mass limits are known on ~1.4 % of SEQ bridges, D&R 2026-12-30), so
+  unknowns must not bury a real block. Test with a fixture route that has 1 BLOCKED item and 30 UNKNOWN items:
+  (a) the BLOCKED item is first in every list and on the status line, with its own colour, icon and words;
+  (b) unknowns are grouped by kind with a count ("23 bridges: no mass limit data"), not 30 separate warnings, and
+  each group opens to the list with sources; (c) a route with blocks never looks like the common all-unknown case at a
+  glance (screenshot side by side, phone and desktop); (d) while driving, unknowns are announced only on approach
+  (UX-08), never as a stream of alerts; (e) "unknown" stays visible for every item, never hidden as "too common".
+  Also on route compare (UX-20): fewer unknowns is shown, but a route is never labelled "best" or "recommended" for it.
 
 Computer (planning):
 - UX-20 Route list and map side by side. Each candidate shows its status, the count of blocked/unknown items, and its
@@ -267,6 +275,11 @@ G3 changed R3-03: `maxaxleload` is now the single-axle limit. G8 and G9 need the
   `passesUnder`. (b) A parallel road within 5 m of a low structure that doesn't cross it does NOT. (c) A road joining
   the bridge deck gets no `passesUnder`. (d) A crossing where `layer` is missing => UNKNOWN for height, not a guess.
   Real cases come from the OU candidates in `tests/routes/candidates.md`.
+  D&R rule (2026-12-30): an untagged road crossing a layer>=1 structure with no shared node passes under it
+  (`implicit_layer0`, confidence medium). It only adds heights. Tests g5f-g5l: medium confidence and the right
+  direction; rail, foot, cycle and `man_made=bridge` structures are found; an untagged ramp crossing an untagged road
+  is unknown both ways (never dropped); `layer` without `bridge` still counts; equal layers are unknown; a tagged road
+  isn't implicit; a shared node is never implicit.
 - **G6 Approved networks (item 6).** Network rows give UNKNOWN for now. Needed: Vehicle `restrictedAccess: boolean` +
   `networks` (e.g. `b-double`), and a network table per class. Tests: a B-double segment off the B-double network =>
   flagged per segment, including the first and last km (a fixture route whose first 600 m is off network). A general
