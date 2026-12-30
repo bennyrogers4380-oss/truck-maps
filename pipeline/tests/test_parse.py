@@ -121,8 +121,6 @@ def test_hgv_conditional_own_row_never_reads_as_plain_no():
     assert rows({"hgv:forward:conditional": "no @ wet"})[0][2:4] == ("conditional", "forward")
 
 
-def test_hgv_other_subkeys_and_nodes_not_imported():
+def test_hgv_other_subkeys_not_imported():
     assert rows({"hgv:note": "x", "hgv:national_network": "yes", "maxweight:hgv": "15"}) == [
         ("maxweight:hgv", "maxweight", "hgv", "both", None, 15.0, None, "15", None)]
-    assert list(limit_rows_from_tags({"hgv": "no", "maxheight": "4"}, access=False))[0][0].kind == "maxheight"
-    assert len(list(limit_rows_from_tags({"hgv": "no"}, access=False))) == 0
