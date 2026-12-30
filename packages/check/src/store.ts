@@ -105,7 +105,10 @@ export function parseStoreV1(doc: unknown, opts: StoreOptions = {}): LoadedStore
         const e: UnderEntry = { status, provenance: provenance(u.source, u.confidence, sources) };
         if (typeof u.structure === 'number' && Number.isSafeInteger(u.structure)) e.structureWayId = u.structure;
         else if (typeof u.structure === 'string' && u.structure) e.structureRef = u.structure;
-        else fail(`way ${key}: an under entry has no structure`);
+        else if (status === 'under') fail(`way ${key}: an under entry has no structure`);
+        // 'unknown' entries: structure is null (which way is on top isn't known); otherWay = the crossed way.
+        if (typeof u.otherWay === 'number' && Number.isSafeInteger(u.otherWay)) e.otherWayId = u.otherWay;
+        if (typeof u.method === 'string') e.method = u.method;
         list.push(e);
       }
       if (list.length) under[wayId] = list;
