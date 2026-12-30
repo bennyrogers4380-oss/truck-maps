@@ -54,7 +54,7 @@ limits kept separate with units recorded; OSM maxwidth/maxlength imported for al
 | `licence` | TEXT | `provenance.licence` | denormalised from `sources` so every row carries it (SPEC safety 5) |
 | `retrieved_at` | TEXT | `provenance.retrievedAt` | denormalised |
 | `confidence` | TEXT | `provenance.confidence` | `high` / `medium` / `low`, rules below |
-| `match_method` | TEXT NULL | (extra) | how a non-OSM feature was joined to `osm_way_id`: `osm_native`, `structure_id` (publisher id also tagged in OSM, e.g. `ref`), `crossing` (feature lies on an OSM layer crossing of the named road and structure), `manual` (reviewed). **Never nearest-point snapping** (brief item 4). NULL = unmatched: the row is kept and listed in the coverage report, shown as a hazard on the map, but never attached to a way and never used to clear anything. |
+| `match_method` | TEXT NULL | (extra) | how a feature was joined to `osm_way_id`: `osm_native`, `node_on_way` (OSM `hgv=*` on a node of the way, e.g. a gate: on every way through that node), `structure_id` (publisher id also tagged in OSM, e.g. `ref`), `crossing` (feature lies on an OSM layer crossing of the named road and structure), `manual` (reviewed). **Never nearest-point snapping** (brief item 4). NULL = unmatched: the row is kept and listed in the coverage report, shown as a hazard on the map, but never attached to a way and never used to clear anything. |
 | `fixture` | INTEGER 0/1 | `fixture` | |
 | `geom` | GEOMETRY | | LINESTRING (way) or POINT (structure) |
 

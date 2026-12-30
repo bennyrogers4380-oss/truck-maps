@@ -217,12 +217,11 @@ def parse_value(raw: str, key: TagKey) -> list[ParsedValue]:
     return [ParsedValue(None, None, raw, None, 0)]
 
 
-def limit_rows_from_tags(tags: dict[str, str], access: bool = True):
-    """Yield (TagKey, ParsedValue) for every limit tag in an OSM tag dict. access=False skips 'hgv' access keys
-    (used for tags on nodes: an access tag on one node is a barrier, not a rule for every way through it)."""
+def limit_rows_from_tags(tags: dict[str, str]):
+    """Yield (TagKey, ParsedValue) for every limit tag in an OSM tag dict."""
     for k, v in tags.items():
         key = parse_key(k)
-        if key is None or (not access and key.kind == "hgv_access"):
+        if key is None:
             continue
         for pv in parse_value(v, key):
             yield key, pv
