@@ -21,7 +21,7 @@ that rules 1-5 would report gives `unknown` with method `barrier_only` (the brid
 dropped only when a real structure covers the same crossing of R: R has another row within COVER_M metres of the
 crossing point whose way is a bridge, man_made=bridge or other man_made structure, building or covered way, or
 that is `under` (QA decision 2026-12-30, tests g5m / g5n). A barrier / landuse way on a lower layer than
-the road, or on a negative layer beside a road with no layer, gives no row (g5o).
+the road gives no row (g5o), also with a shared node when both layers are tagged.
 
 `unknown` rows carry no structure (structure_way_id None) and the other way's id in other_way_id: the engine
 treats them as UNKNOWN height on the road. Structures are any way (road, railway, footway, cycleway,
@@ -102,10 +102,11 @@ def classify(r: dict, s: dict, shared: bool) -> dict | None:
     if r["bridge"] and s["man_made_bridge"]:
         return None
     if s.get("barrier"):
-        # a barrier / landuse way on a lower layer is never overhead (QA g5o): below a road with a known layer, or
-        # on a negative layer next to a road with no layer (e.g. jersey barriers at a tunnel portal beside a ramp);
-        # checked before the shared-node rule, since landuse outlines often share nodes with the road
-        if s["eff"] is not None and ((r["eff"] is not None and s["eff"] < r["eff"]) or (r["eff"] is None and s["eff"] < 0)):
+        # a barrier / landuse way whose tagged layer is lower than the road's tagged layer is never overhead, even
+        # when the two share a node (QA 2026-12-30). An untagged road (implicit layer 0, or none, e.g. a ramp) keeps
+        # the normal rules: shared node / no layer stay unknown (conservative by design)
+        if (s["eff"] is not None and not s["implicit"] and r["eff"] is not None and not r["implicit"]
+                and s["eff"] < r["eff"]):
             return None
         cls = classify(r, {**s, "barrier": False}, shared)
         if cls is None:

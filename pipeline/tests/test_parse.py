@@ -126,13 +126,15 @@ def test_hgv_other_subkeys_not_imported():
         ("maxweight:hgv", "maxweight", "hgv", "both", None, 15.0, None, "15", None)]
 
 
-def test_barrier_below_road_gives_no_row_even_with_shared_node_or_untagged_ramp():
+def test_barrier_below_road_tagged_layers_no_row_untagged_stays_unknown():
     from truckmaps_pipeline import passes_under as pu
+    tagged = pu.way_attrs({"highway": "primary", "layer": "1"})
     road = pu.way_attrs({"highway": "residential"})
     ramp = pu.way_attrs({"highway": "motorway_link"})
     low = pu.way_attrs({"landuse": "residential", "layer": "-1"})
     jersey = pu.way_attrs({"barrier": "jersey_barrier", "layer": "-1"})
-    assert pu.classify(road, low, True) is None            # landuse outline sharing a node with the road
-    assert pu.classify(ramp, jersey, False) is None        # tunnel-portal barrier beside an untagged ramp
+    assert pu.classify(tagged, low, True) is None             # both tagged, barrier lower: never overhead
+    assert pu.classify(road, low, True)["status"] == "unknown"   # untagged road + shared node: stays unknown (QA)
+    assert pu.classify(ramp, jersey, False)["status"] == "unknown"  # untagged ramp: unknown layer, stays unknown
     up = pu.way_attrs({"barrier": "wall", "layer": "1"})
-    assert pu.classify(ramp, up, False)["method"] == "barrier_only"   # above or unknown: still kept
+    assert pu.classify(ramp, up, False)["method"] == "barrier_only"
