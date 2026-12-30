@@ -54,12 +54,20 @@ describe('checkRoute', () => {
     expect(res.segments[0].offNetwork).toBeUndefined();
   });
 
-  it('single-axle limit: tandem axles use the group mass shared evenly; missing axle masses => unknown', async () => {
-    const lim = ok([r({ osmWayId: 800000009, kind: 'maxaxleload', value: 8 }), r({ osmWayId: 800000009, kind: 'maxweight', value: 40 })]);
-    const at = await checkRoute([road(800000009, { isBridge: true })], truck, lim);
-    expect(at.findings.find(f => f.kind === 'maxaxleload')?.result).toBe('at_limit'); // 16 t / 2 = 8 t
+  it('single-axle limit: unknown split within a tandem => unknown; missing axle masses => unknown', async () => {
+    const lim = ok([r({ osmWayId: 800000009, kind: 'maxaxleload', value: 9 }), r({ osmWayId: 800000009, kind: 'maxweight', value: 40 })]);
+    const split = await checkRoute([road(800000009, { isBridge: true })], truck, lim);
+    const f = split.findings.find(f => f.kind === 'maxaxleload');
+    expect(f?.result).toBe('unknown'); // 16 t tandem: even share 8 t, but one axle could carry more than 9 t
+    expect(f?.message).toContain("splits over its 2 axles isn't known");
     const none = await checkRoute([road(800000009, { isBridge: true })], { ...truck, axleGroups: null }, lim);
     expect(none.status).toBe('UNKNOWN_ITEMS');
+  });
+
+  it('single-axle limit: a single axle exactly at the limit is at_limit', async () => {
+    const res = await checkRoute([road(800000038)], { ...truck, axleGroups: [{ type: 'single', axles: 1, massT: 6 }] },
+      ok([r({ osmWayId: 800000038, kind: 'maxaxleload', value: 6 })]));
+    expect(res.findings[0].result).toBe('at_limit');
   });
 
   it('SPV rows apply to a special purpose vehicle profile', async () => {
@@ -156,7 +164,7 @@ describe('checkRoute', () => {
   it('an axle load block names the axle it compared', async () => {
     const res = await checkRoute([road(800000027)], truck, ok([r({ osmWayId: 800000027, kind: 'maxaxleload', value: 7 })]));
     expect(res.status).toBe('BLOCKED');
-    expect(res.findings[0].message).toMatch(/tandem group of 2, load shared evenly/);
+    expect(res.findings[0].message).toMatch(/tandem group of 2 axles, 16 t: even share per axle 8 t/);
   });
 
   it('a max_axle_group limit with no group type is compared with every group (can only over-block)', async () => {
