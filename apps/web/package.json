@@ -1,0 +1,30 @@
+{
+  "name": "@truck-maps/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Truck Maps web app (prototype, not certified for real loads)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build && node scripts/check-build.mjs",
+    "check-build": "node scripts/check-build.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "maplibre-gl": "^5.24.2",
+    "pmtiles": "^4.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}
