@@ -20,7 +20,8 @@ man_made structure; e.g. a layer=1 bridge parapet wall, fence or railing): never
 that rules 1-5 would report gives `unknown` with method `barrier_only` (the bridge may be unmapped), and it is
 dropped only when a real structure covers the same crossing of R: R has another row within COVER_M metres of the
 crossing point whose way is a bridge, man_made=bridge or other man_made structure, building or covered way, or
-that is `under` (QA decision 2026-12-30, tests g5m / g5n).
+that is `under` (QA decision 2026-12-30, tests g5m / g5n). A barrier / landuse way on a lower layer than
+the road, or on a negative layer beside a road with no layer, gives no row (g5o).
 
 `unknown` rows carry no structure (structure_way_id None) and the other way's id in other_way_id: the engine
 treats them as UNKNOWN height on the road. Structures are any way (road, railway, footway, cycleway,
@@ -101,6 +102,11 @@ def classify(r: dict, s: dict, shared: bool) -> dict | None:
     if r["bridge"] and s["man_made_bridge"]:
         return None
     if s.get("barrier"):
+        # a barrier / landuse way on a lower layer is never overhead (QA g5o): below a road with a known layer, or
+        # on a negative layer next to a road with no layer (e.g. jersey barriers at a tunnel portal beside a ramp);
+        # checked before the shared-node rule, since landuse outlines often share nodes with the road
+        if s["eff"] is not None and ((r["eff"] is not None and s["eff"] < r["eff"]) or (r["eff"] is None and s["eff"] < 0)):
+            return None
         cls = classify(r, {**s, "barrier": False}, shared)
         if cls is None:
             return None
