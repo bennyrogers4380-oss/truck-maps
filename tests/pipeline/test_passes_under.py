@@ -172,3 +172,12 @@ def test_g5o_barrier_on_a_lower_layer_than_the_road_is_never_overhead():
     for tags in ({"barrier": "jersey_barrier", "layer": "-1"}, {"landuse": "residential", "layer": "-1"}):
         low = raw(900000322, [34, 35], [(-0.001, 0.0), (0.001, 0.0)], **tags)
         assert not rows_for(pu.derive([low, ROAD_UNDER]), 900000302), f"{tags} is below the road, not over it"
+
+
+def test_g5p_negative_barrier_over_a_road_with_no_layer_stays_unknown():
+    # QA review of #25 (2026-12-30): an untagged ramp (highway=*_link, no layer) has an UNKNOWN layer: it may be in a
+    # cutting below a deck whose only trace is a layer=-1 parapet/barrier. Never clear its height on that guess.
+    ramp = way(900000323, [36, 37], [(0.0, -0.001), (0.0, 0.001)], highway="motorway_link")
+    low = raw(900000324, [38, 39], [(-0.001, 0.0), (0.001, 0.0)], barrier="jersey_barrier", layer="-1")
+    mine = rows_for(pu.derive([low, ramp]), 900000323)
+    assert mine and all(r.get("unknown") for r in mine), "road layer unknown => the crossing stays unknown"
