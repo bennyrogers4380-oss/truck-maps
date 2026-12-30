@@ -228,7 +228,7 @@ Status: **have** = spec exists and passes on main; **partial** = some cases; **g
 | Off-network B-double segment (incl. first/last km, item 6) | V-07 (placeholder) | gap: G6 |
 | Reroute after a missed turn (item 9: rerun all checks) | R7-03 (banner only) | gap: G7 |
 | Database or routing service unavailable | R4-01..03 (store) | partial: G8 (routing service) |
-| At least 10 real SEQ routes with map links | section 3, 40 candidates | gap: G9 |
+| At least 10 real SEQ routes with map links | tests/routes/seq_routes.json (21) + route-set.test.ts | have (G9) |
 
 Other brief items that need tests (routing logic and App):
 | Brief item | Test | Status |
@@ -298,3 +298,6 @@ G3 changed R3-03: `maxaxleload` is now the single-axle limit. G8 and G9 need the
   vehicle, expected result, the structure(s) it exercises (OSM way link), and an openstreetmap.org directions link to
   look at it (viewing only, not tile use in the app). They'll be built from the candidates once the routing API runs.
   At least: 3 low clearance, 3 load-limited bridges, 2 over/under, 1 unknown-limit bridge, 1 long motorway baseline.
+  **Done 2026-12-30 (QA):** 21 cases (LB 5, MB 8, UK 3, OU 3, LBc 1, BASE 1) in `tests/routes/seq_routes.json`,
+  table in `tests/routes/MANUAL_CHECK.md`, run by `tests/routes/run_routes.py` (Valhalla) then
+  `tests/safety/route-set.test.ts` (check engine + real store; skipped unless ROUTE_RUN_DIR is set). First run 46/46.

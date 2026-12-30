@@ -1,0 +1,963 @@
+{
+ "format": "truck-maps.route-set.v1",
+ "notice": "TEST FIXTURE, never shipped (SPEC safety rule 6). OSM data (c) OpenStreetMap contributors, ODbL 1.0. OSM tags can be wrong or out of date; real signs win. Made by tests/routes/build_seq_routes.py; run with tests/routes/run_routes.py.",
+ "source_extract": "seq-routing.osm.pbf",
+ "expect_meaning": {
+  "avoid": "the test truck's routes never use target_way (or no route, with a reason); the control vehicle's best route does use it",
+  "unknown": "the target's limit can't be read: if the truck's route uses target_way, the check must mark it UNKNOWN (never PASS); the control's best route uses it",
+  "allow": "the truck may use target_way: a structure above it (another way's limit) must not block it",
+  "allow_rigid": "both the rigid and the semi may use target_way",
+  "baseline": "a long ordinary truck trip: the semi's best route uses target_way and is never BLOCKED or UNVERIFIED"
+ },
+ "routes": [
+  {
+   "id": "LB-01",
+   "category": "LB",
+   "note": "Dixon Street maxheight=3",
+   "target_way": 15791914,
+   "target_name": "Dixon Street",
+   "target_tags": {
+    "maxheight": "3",
+    "maxheight:signed": "3"
+   },
+   "target_structure": {},
+   "from": [
+    -27.614056,
+    152.73611
+   ],
+   "to": [
+    -27.614729,
+    152.736166
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/15791914",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.61457&mlon=152.73863#map=18/-27.61457/152.73863",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.61406%2C152.73611%3B-27.61473%2C152.73617",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "LB-02",
+   "category": "LB",
+   "note": "Towns Street maxheight=3",
+   "target_way": 21551293,
+   "target_name": "Towns Street",
+   "target_tags": {
+    "maxheight": "3"
+   },
+   "target_structure": {},
+   "from": [
+    -27.406272,
+    152.9662
+   ],
+   "to": [
+    -27.403369,
+    152.964149
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/21551293",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.40382&mlon=152.96711#map=18/-27.40382/152.96711",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.40627%2C152.96620%3B-27.40337%2C152.96415",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "LB-03",
+   "category": "LB",
+   "note": "Grace Street maxheight=3",
+   "target_way": 1104891135,
+   "target_name": "Grace Street",
+   "target_tags": {
+    "maxheight": "3",
+    "maxheight:signed": "3"
+   },
+   "target_structure": {},
+   "from": [
+    -27.613993,
+    152.735785
+   ],
+   "to": [
+    -27.614729,
+    152.736166
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/1104891135",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.61437&mlon=152.73860#map=18/-27.61437/152.73860",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.61399%2C152.73579%3B-27.61473%2C152.73617",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "LB-04",
+   "category": "LB",
+   "note": "Price Street, Nambour maxheight=3.3",
+   "target_way": 183711143,
+   "target_name": "Price Street",
+   "target_tags": {
+    "maxheight": "3.3"
+   },
+   "target_structure": {},
+   "from": [
+    -26.625853,
+    152.957884
+   ],
+   "to": [
+    -26.624178,
+    152.956561
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/183711143",
+   "map_link": "https://www.openstreetmap.org/?mlat=-26.62402&mlon=152.95876#map=18/-26.62402/152.95876",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-26.62585%2C152.95788%3B-26.62418%2C152.95656",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "LB-07",
+   "category": "LB",
+   "note": "Park Road, Yeronga maxheight=3.4",
+   "target_way": 39510798,
+   "target_name": "Park Road",
+   "target_tags": {
+    "maxheight": "3.4"
+   },
+   "target_structure": {},
+   "from": [
+    -27.513012,
+    153.021471
+   ],
+   "to": [
+    -27.517839,
+    153.019802
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/39510798",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.51551&mlon=153.02022#map=18/-27.51551/153.02022",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.51301%2C153.02147%3B-27.51784%2C153.01980",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "MB-01",
+   "category": "MB",
+   "note": "Bells Pocket Road bridge maxweight=3",
+   "target_way": 174299013,
+   "target_name": "Bells Pocket Road",
+   "target_tags": {
+    "maxweight": "3",
+    "maxweight:bus": "none"
+   },
+   "target_structure": {
+    "bridge": "yes",
+    "layer": "1"
+   },
+   "from": [
+    -27.288846,
+    152.995223
+   ],
+   "to": [
+    -27.283698,
+    152.997862
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/174299013",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.28612&mlon=152.99661#map=18/-27.28612/152.99661",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.28885%2C152.99522%3B-27.28370%2C152.99786",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "MB-02",
+   "category": "MB",
+   "note": "Linkfield Road bridge maxweight=4.5 (over Gympie Arterial)",
+   "target_way": 29342394,
+   "target_name": "Linkfield Road",
+   "target_tags": {
+    "maxweight": "4.5"
+   },
+   "target_structure": {
+    "bridge": "yes",
+    "layer": "1"
+   },
+   "from": [
+    -27.331167,
+    153.008777
+   ],
+   "to": [
+    -27.331962,
+    153.014659
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/29342394",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.33154&mlon=153.01194#map=18/-27.33154/153.01194",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.33117%2C153.00878%3B-27.33196%2C153.01466",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "MB-03",
+   "category": "MB",
+   "note": "Addison Road bridge maxweight=5",
+   "target_way": 549074967,
+   "target_name": "Addison Road",
+   "target_tags": {
+    "maxweight": "5",
+    "maxweight:signed": "no",
+    "maxweightrating": "10"
+   },
+   "target_structure": {
+    "bridge": "yes",
+    "layer": "1"
+   },
+   "from": [
+    -27.63364,
+    152.922622
+   ],
+   "to": [
+    -27.634099,
+    152.926393
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/549074967",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.63406&mlon=152.92551#map=18/-27.63406/152.92551",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.63364%2C152.92262%3B-27.63410%2C152.92639",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "MB-04",
+   "category": "MB",
+   "note": "River Drive bridge maxweight=8",
+   "target_way": 177210347,
+   "target_name": "River Drive",
+   "target_tags": {
+    "maxweight": "8",
+    "maxweight:bus": "none",
+    "maxweight:conditional": "none @ destination"
+   },
+   "target_structure": {
+    "bridge": "yes",
+    "layer": "1"
+   },
+   "from": [
+    -27.09425,
+    152.932825
+   ],
+   "to": [
+    -27.090253,
+    152.928483
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/177210347",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.09166&mlon=152.93078#map=18/-27.09166/152.93078",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.09425%2C152.93283%3B-27.09025%2C152.92848",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "MB-05",
+   "category": "MB",
+   "note": "Oakey Flat Road bridge maxweight=8",
+   "target_way": 325168309,
+   "target_name": "Oakey Flat Road",
+   "target_tags": {
+    "maxweight": "8",
+    "maxweight:bus": "none",
+    "maxweight:conditional": "none @ destination"
+   },
+   "target_structure": {
+    "bridge": "yes",
+    "layer": "1"
+   },
+   "from": [
+    -27.172344,
+    152.918532
+   ],
+   "to": [
+    -27.177919,
+    152.92499
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/325168309",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.17556&mlon=152.92226#map=18/-27.17556/152.92226",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.17234%2C152.91853%3B-27.17792%2C152.92499",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "MB-06",
+   "category": "MB",
+   "note": "O'Brien Road bridge maxweight=8",
+   "target_way": 568088600,
+   "target_name": "O'Brien Road",
+   "target_tags": {
+    "maxweight": "8",
+    "maxweight:bus": "none",
+    "maxweight:conditional": "none @ destination"
+   },
+   "target_structure": {
+    "bridge": "yes",
+    "layer": "1"
+   },
+   "from": [
+    -27.152955,
+    152.958499
+   ],
+   "to": [
+    -27.147619,
+    152.959043
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/568088600",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.14996&mlon=152.95878#map=18/-27.14996/152.95878",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.15295%2C152.95850%3B-27.14762%2C152.95904",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "MB-07",
+   "category": "MB",
+   "note": "Scout Road bridge maxweight=8",
+   "target_way": 620999055,
+   "target_name": "Scout Road",
+   "target_tags": {
+    "maxweight": "8",
+    "maxweight:bus": "none",
+    "maxweight:conditional": "none @ destination"
+   },
+   "target_structure": {
+    "bridge": "yes",
+    "layer": "1"
+   },
+   "from": [
+    -27.252772,
+    152.939784
+   ],
+   "to": [
+    -27.248948,
+    152.942556
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/620999055",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.25045&mlon=152.94043#map=18/-27.25045/152.94043",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.25277%2C152.93978%3B-27.24895%2C152.94256",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "MB-09",
+   "category": "MB",
+   "note": "Cedar Creek Road bridge maxweight=15",
+   "target_way": 47062086,
+   "target_name": "Cedar Creek Road",
+   "target_tags": {
+    "maxweight": "15",
+    "maxweight:bus": "none",
+    "maxweight:conditional": "none @ destination"
+   },
+   "target_structure": {
+    "bridge": "yes",
+    "layer": "1"
+   },
+   "from": [
+    -27.331803,
+    152.806261
+   ],
+   "to": [
+    -27.327214,
+    152.802806
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/47062086",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.32892&mlon=152.80428#map=18/-27.32892/152.80428",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.33180%2C152.80626%3B-27.32721%2C152.80281",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "avoid"
+  },
+  {
+   "id": "UK-02",
+   "category": "UK",
+   "note": "Pacific Highway (tertiary) maxheight=default",
+   "target_way": 14219549,
+   "target_name": "Pacific Highway",
+   "target_tags": {
+    "maxheight": "default"
+   },
+   "target_structure": {},
+   "from": [
+    -27.686551,
+    153.189169
+   ],
+   "to": [
+    -27.692143,
+    153.192646
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/14219549",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.68891&mlon=153.19057#map=18/-27.68891/153.19057",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.68655%2C153.18917%3B-27.69214%2C153.19265",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "unknown"
+  },
+  {
+   "id": "UK-03",
+   "category": "UK",
+   "note": "Hope Island Road maxheight=default",
+   "target_way": 14904131,
+   "target_name": "Hope Island Road",
+   "target_tags": {
+    "maxheight": "default"
+   },
+   "target_structure": {},
+   "from": [
+    -27.883068,
+    153.333173
+   ],
+   "to": [
+    -27.881707,
+    153.328544
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/14904131",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.88092&mlon=153.33172#map=18/-27.88092/153.33172",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.88307%2C153.33317%3B-27.88171%2C153.32854",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "unknown"
+  },
+  {
+   "id": "UK-06",
+   "category": "UK",
+   "note": "High Road maxheight=default",
+   "target_way": 114105303,
+   "target_name": "High Road",
+   "target_tags": {
+    "maxheight": "default"
+   },
+   "target_structure": {},
+   "from": [
+    -27.709996,
+    153.153403
+   ],
+   "to": [
+    -27.698743,
+    153.155406
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/114105303",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.70404&mlon=153.15450#map=18/-27.70404/153.15450",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.71000%2C153.15340%3B-27.69874%2C153.15541",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "unknown"
+  },
+  {
+   "id": "OU-01",
+   "category": "OU",
+   "note": "Old Cleveland Road (5.2 m) under Bedivere Street bridge (28 t)",
+   "target_way": 575706258,
+   "target_name": "Old Cleveland Road",
+   "target_tags": {
+    "maxheight": "5.2"
+   },
+   "target_structure": {},
+   "from": [
+    -27.498247,
+    153.099972
+   ],
+   "to": [
+    -27.500761,
+    153.106451
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/575706258",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.50000&mlon=153.10270#map=18/-27.50000/153.10270",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.49825%2C153.09997%3B-27.50076%2C153.10645",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "allow"
+  },
+  {
+   "id": "OU-02",
+   "category": "OU",
+   "note": "Gympie Arterial (4.8 m) under Linkfield Road bridge (4.5 t)",
+   "target_way": 1072281015,
+   "target_name": "Gympie Arterial Road",
+   "target_tags": {
+    "maxheight": "4.8"
+   },
+   "target_structure": {},
+   "from": [
+    -27.335776,
+    153.010254
+   ],
+   "to": [
+    -27.327541,
+    153.012363
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/1072281015",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.33139&mlon=153.01163#map=18/-27.33139/153.01163",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.33578%2C153.01025%3B-27.32754%2C153.01236",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "allow"
+  },
+  {
+   "id": "OU-03",
+   "category": "OU",
+   "note": "Warrego Highway (5.9 m) under Mount Crosby Road bridge (30 t)",
+   "target_way": 570990374,
+   "target_name": "Warrego Highway",
+   "target_tags": {
+    "maxheight": "5.9"
+   },
+   "target_structure": {},
+   "from": [
+    -27.575729,
+    152.784521
+   ],
+   "to": [
+    -27.573842,
+    152.79577
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/570990374",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.57398&mlon=152.79197#map=18/-27.57398/152.79197",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.57573%2C152.78452%3B-27.57384%2C152.79577",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "allow"
+  },
+  {
+   "id": "LBc-01",
+   "category": "LBc",
+   "note": "Old Cleveland Road (5.3 m): 3.5 m rigid and 4.3 m semi both pass",
+   "target_way": 1210018368,
+   "target_name": "Old Cleveland Road",
+   "target_tags": {
+    "maxheight": "5.3"
+   },
+   "target_structure": {},
+   "from": [
+    -27.500736,
+    153.105705
+   ],
+   "to": [
+    -27.498493,
+    153.099975
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/1210018368",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.50001&mlon=153.10242#map=18/-27.50001/153.10242",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.50074%2C153.10570%3B-27.49849%2C153.09997",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    },
+    "rigid": {
+     "height_m": 3.5,
+     "width_m": 2.5,
+     "length_m": 12.5,
+     "gross_mass_t": 22.5,
+     "axle_load_t": 9.0,
+     "axle_count": 3,
+     "hazmat": false
+    }
+   },
+   "expect": "allow_rigid"
+  },
+  {
+   "id": "BASE-01",
+   "category": "BASE",
+   "note": "M1 Pacific Motorway, Eight Mile Plains to Nerang (~58 km)",
+   "target_way": 157488485,
+   "target_name": "Pacific Motorway",
+   "target_tags": {},
+   "target_structure": {},
+   "from": [
+    -27.5733,
+    153.0865
+   ],
+   "to": [
+    -27.9935,
+    153.336
+   ],
+   "osm_link": "https://www.openstreetmap.org/way/157488485",
+   "map_link": "https://www.openstreetmap.org/?mlat=-27.85321&mlon=153.30801#map=18/-27.85321/153.30801",
+   "directions_link": "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=-27.57330%2C153.08650%3B-27.99350%2C153.33600",
+   "vehicles": {
+    "control": {
+     "height_m": 1.9,
+     "width_m": 1.9,
+     "length_m": 5.5,
+     "gross_mass_t": 1.5,
+     "axle_load_t": 0.8,
+     "axle_count": 2,
+     "hazmat": false
+    },
+    "truck": {
+     "height_m": 4.3,
+     "width_m": 2.5,
+     "length_m": 19.0,
+     "gross_mass_t": 42.5,
+     "axle_load_t": 9.0,
+     "axle_count": 6,
+     "hazmat": false
+    }
+   },
+   "expect": "baseline"
+  }
+ ]
+}
