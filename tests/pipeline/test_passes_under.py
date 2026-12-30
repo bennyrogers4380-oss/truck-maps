@@ -72,3 +72,76 @@ def test_g5e_tunnel_road_passes_under_the_road_above():
     rows = pu.derive([tunnel, surface])
     # The tunnel's own maxheight applies to traffic in it (a way's own limit); the surface road is not "under" anything.
     assert (900000306, 900000305) not in pairs(rows)
+
+
+# --- D&R rule (2026-12-30, via the lead): an untagged road (no bridge/tunnel/covered/layer) crossing a structure with
+# layer >= 1 and no shared node passes UNDER it (OSM default layer 0), confidence medium, method implicit_layer0.
+# It may only ADD a structure over a road; it must never drop a crossing or clear one.
+
+def raw(id_, nodes, coords, **tags):
+    """A way with exactly these tags (no default highway tag)."""
+    return {"id": id_, "nodes": nodes, "coords": coords, "tags": dict(tags)}
+
+
+def rows_for(rows, road):
+    return [r for r in rows if r["road_way_id"] == road]
+
+
+def test_g5f_implicit_layer0_is_under_with_medium_confidence():
+    rows = pu.derive([BRIDGE, ROAD_UNDER])
+    row = next(r for r in rows if r["road_way_id"] == 900000302 and r.get("structure_way_id") == 900000301)
+    assert row["method"] == "implicit_layer0"
+    assert row["confidence"] == "medium"
+    # Direction: the bridge is never recorded as passing under the untagged road.
+    assert (900000301, 900000302) not in pairs(rows)
+
+
+@pytest.mark.parametrize("tags", [
+    {"railway": "rail", "bridge": "yes", "layer": "1"},                     # QR rail overbridge: SEQ's classic low bridge
+    {"highway": "footway", "bridge": "yes", "layer": "1"},                  # pedestrian overpass
+    {"highway": "cycleway", "bridge": "yes", "layer": "1"},
+    {"man_made": "bridge", "layer": "1"},                                   # bridge outline area/way
+])
+def test_g5g_non_road_structures_overhead_are_found(tags):
+    structure = raw(900000310, [20, 21], [(-0.001, 0.0), (0.001, 0.0)], **tags)
+    rows = pu.derive([structure, ROAD_UNDER])
+    assert (900000302, 900000310) in pairs(rows), f"road under a {tags} structure must be recorded"
+
+
+def test_g5h_untagged_elevated_ramp_crossing_untagged_road_is_unknown_both_ways():
+    # An on-ramp mapped without bridge/layer tags crossing a road with no shared node: which is on top is unknown.
+    ramp = way(900000311, [22, 23], [(-0.001, 0.0), (0.001, 0.0)], highway="motorway_link")
+    rows = pu.derive([ramp, ROAD_UNDER])
+    for road in (900000302, 900000311):
+        mine = rows_for(rows, road)
+        assert mine, f"way {road}: crossing dropped"
+        assert all(r.get("unknown") and not r.get("structure_way_id") for r in mine), "no guess which is on top"
+
+
+def test_g5i_ramp_with_layer_but_no_bridge_tag_is_a_structure():
+    ramp = way(900000312, [24, 25], [(-0.001, 0.0), (0.001, 0.0)], highway="motorway_link", layer="1")
+    rows = pu.derive([ramp, ROAD_UNDER])
+    assert (900000302, 900000312) in pairs(rows)
+
+
+def test_g5j_equal_layers_are_unknown_not_under():
+    ramp = way(900000313, [26, 27], [(0.0, -0.001), (0.0, 0.001)], highway="motorway_link", layer="1")
+    rows = pu.derive([BRIDGE, ramp])   # both layer 1, crossing, no shared node
+    assert (900000313, 900000301) not in pairs(rows) and (900000301, 900000313) not in pairs(rows)
+    assert any(r.get("unknown") for r in rows_for(rows, 900000313))
+
+
+def test_g5k_road_with_a_tag_is_not_implicit():
+    # The implicit rule is only for untagged roads: a road tagged layer=1 under a layer=2 bridge is layer-based, high.
+    high = dict(BRIDGE, id=900000314, tags={**BRIDGE["tags"], "layer": "2"})
+    mid = way(900000315, [28, 29], [(0.0, -0.001), (0.0, 0.001)], layer="1")
+    rows = pu.derive([high, mid])
+    row = next(r for r in rows if r["road_way_id"] == 900000315 and r.get("structure_way_id") == 900000314)
+    assert row["method"] != "implicit_layer0"
+
+
+def test_g5l_shared_node_with_a_layered_structure_is_never_implicit_under():
+    # A road sharing a node with a layer-1 bridge is a junction (or a mapping error), never an implicit crossing under.
+    joined = way(900000316, [3, 2], [(0.0, -0.001), (0.001, 0.0)])
+    rows = pu.derive([BRIDGE, joined])
+    assert not any(r.get("method") == "implicit_layer0" for r in rows_for(rows, 900000316))

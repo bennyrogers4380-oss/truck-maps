@@ -160,6 +160,14 @@ Phone / cab mount (driving):
   in settings and are remembered.
 - UX-09 Screen stays awake during navigation (Wake Lock), and the app says so if it can't.
 - UX-10 Works at 200 % font size / browser zoom without hiding the status.
+- UX-11 Most routes will be UNKNOWN_ITEMS (bridge mass limits are known on ~1.4 % of SEQ bridges, D&R 2026-12-30), so
+  unknowns must not bury a real block. Test with a fixture route that has 1 BLOCKED item and 30 UNKNOWN items:
+  (a) the BLOCKED item is first in every list and on the status line, with its own colour, icon and words;
+  (b) unknowns are grouped by kind with a count ("23 bridges: no mass limit data"), not 30 separate warnings, and
+  each group opens to the list with sources; (c) a route with blocks never looks like the common all-unknown case at a
+  glance (screenshot side by side, phone and desktop); (d) while driving, unknowns are announced only on approach
+  (UX-08), never as a stream of alerts; (e) "unknown" stays visible for every item, never hidden as "too common".
+  Also on route compare (UX-20): fewer unknowns is shown, but a route is never labelled "best" or "recommended" for it.
 
 Computer (planning):
 - UX-20 Route list and map side by side. Each candidate shows its status, the count of blocked/unknown items, and its
@@ -181,7 +189,8 @@ UX blockers, and the build/commit hash. Any R or V failure = **NO RELEASE**. Onl
 ### 5.1 Gate for the first phone test build (Cloudflare, M2)
 Each line is PASS / FAIL / N/A with evidence (command output, screenshot path). "Block" lines = NO RELEASE if they fail.
 Commit, build hash and URL go at the top of the list on the board.
-1. Block: `npx vitest run tests/safety`: 0 fail. Skips allowed only for `production build` when `BUILD_DIR` is unset.
+1. Block: `npx vitest run tests/safety`: 0 fail and 0 skips, with `BUILD_DIR` and `ROUTE_RUN_DIR` set (the G9 route set runs locally against Valhalla and
+   the real store). CI only: `scripts/safety-gate.mjs` lets the route set skip when `ROUTE_RUN_DIR` is unset.
 2. Block: build scan on the deployed bundle (`BUILD_DIR=apps/web/dist npx vitest run tests/safety/build-scan.test.ts`):
    R2-01 no safe/legal wording, N-07 no approved/authorised route wording, R6-01 no fixtures, R6-04 no NHVR data.
 3. Block: CI safety gate green on the release commit (skipped safety test = fail).
@@ -220,7 +229,7 @@ Status: **have** = spec exists and passes on main; **partial** = some cases; **g
 | Off-network B-double segment (incl. first/last km, item 6) | V-07 (placeholder) | gap: G6 |
 | Reroute after a missed turn (item 9: rerun all checks) | R7-03 (banner only) | gap: G7 |
 | Database or routing service unavailable | R4-01..03 (store) | partial: G8 (routing service) |
-| At least 10 real SEQ routes with map links | section 3, 40 candidates | gap: G9 |
+| At least 10 real SEQ routes with map links | tests/routes/seq_routes.json (21) + route-set.test.ts | have (G9) |
 
 Other brief items that need tests (routing logic and App):
 | Brief item | Test | Status |
@@ -267,6 +276,11 @@ G3 changed R3-03: `maxaxleload` is now the single-axle limit. G8 and G9 need the
   `passesUnder`. (b) A parallel road within 5 m of a low structure that doesn't cross it does NOT. (c) A road joining
   the bridge deck gets no `passesUnder`. (d) A crossing where `layer` is missing => UNKNOWN for height, not a guess.
   Real cases come from the OU candidates in `tests/routes/candidates.md`.
+  D&R rule (2026-12-30): an untagged road crossing a layer>=1 structure with no shared node passes under it
+  (`implicit_layer0`, confidence medium). It only adds heights. Tests g5f-g5l: medium confidence and the right
+  direction; rail, foot, cycle and `man_made=bridge` structures are found; an untagged ramp crossing an untagged road
+  is unknown both ways (never dropped); `layer` without `bridge` still counts; equal layers are unknown; a tagged road
+  isn't implicit; a shared node is never implicit.
 - **G6 Approved networks (item 6).** Network rows give UNKNOWN for now. Needed: Vehicle `restrictedAccess: boolean` +
   `networks` (e.g. `b-double`), and a network table per class. Tests: a B-double segment off the B-double network =>
   flagged per segment, including the first and last km (a fixture route whose first 600 m is off network). A general
@@ -285,3 +299,6 @@ G3 changed R3-03: `maxaxleload` is now the single-axle limit. G8 and G9 need the
   vehicle, expected result, the structure(s) it exercises (OSM way link), and an openstreetmap.org directions link to
   look at it (viewing only, not tile use in the app). They'll be built from the candidates once the routing API runs.
   At least: 3 low clearance, 3 load-limited bridges, 2 over/under, 1 unknown-limit bridge, 1 long motorway baseline.
+  **Done 2026-12-30 (QA):** 21 cases (LB 5, MB 8, UK 3, OU 3, LBc 1, BASE 1) in `tests/routes/seq_routes.json`,
+  table in `tests/routes/MANUAL_CHECK.md`, run by `tests/routes/run_routes.py` (Valhalla) then
+  `tests/safety/route-set.test.ts` (check engine + real store; skipped unless ROUTE_RUN_DIR is set). First run 46/46.
