@@ -124,3 +124,15 @@ def test_hgv_conditional_own_row_never_reads_as_plain_no():
 def test_hgv_other_subkeys_not_imported():
     assert rows({"hgv:note": "x", "hgv:national_network": "yes", "maxweight:hgv": "15"}) == [
         ("maxweight:hgv", "maxweight", "hgv", "both", None, 15.0, None, "15", None)]
+
+
+def test_barrier_below_road_gives_no_row_even_with_shared_node_or_untagged_ramp():
+    from truckmaps_pipeline import passes_under as pu
+    road = pu.way_attrs({"highway": "residential"})
+    ramp = pu.way_attrs({"highway": "motorway_link"})
+    low = pu.way_attrs({"landuse": "residential", "layer": "-1"})
+    jersey = pu.way_attrs({"barrier": "jersey_barrier", "layer": "-1"})
+    assert pu.classify(road, low, True) is None            # landuse outline sharing a node with the road
+    assert pu.classify(ramp, jersey, False) is None        # tunnel-portal barrier beside an untagged ramp
+    up = pu.way_attrs({"barrier": "wall", "layer": "1"})
+    assert pu.classify(ramp, up, False)["method"] == "barrier_only"   # above or unknown: still kept
