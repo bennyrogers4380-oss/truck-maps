@@ -1,4 +1,4 @@
-# Truck Maps: plan (Software Products Manager, 2026-12-30)
+# Truck Maps: plan (Development Manager, 2026-12-30)
 
 Brief: `SPEC.md` (Ben's words; its safety rules override this plan). The brief is cut off at Routing logic item 4;
 nothing below invents the missing items. Parts marked **[waits for brief]** start when the rest arrives.
@@ -6,7 +6,7 @@ nothing below invents the missing items. Parts marked **[waits for brief]** star
 ## Architecture (and where it challenges the brief's stack)
 
 ```
- Phone browser (PWA: React + TS + MapLibre GL)          GitHub Pages (static, free)
+Phone or computer browser (PWA, React+TS+MapLibre)       GitHub Pages (static, free)
    - map from self-built PMTiles (SEQ only)        <--  app + tiles.pmtiles + public restrictions file
    - vehicle profile, route list, warnings
    - check engine (TS) runs here too  ----------------> if the API or data fails: route shown UNVERIFIED
@@ -47,7 +47,8 @@ Challenges to the brief's stack:
 - **M1 Foundations (now, in parallel):**
   - Routing: pyvalhalla builds SEQ tiles; truck costing returns alternates with edge-level OSM way IDs
     (trace_attributes). Worker 150.
-  - Front end shell: PWA, MapLibre with PMTiles, vehicle profile form (all brief fields, item 1), route list,
+  - Front end shell (phone AND computer, Ben 2026-12-30: responsive, cab-mount phone portrait/landscape plus desktop
+    planning layout with side panel, keyboard and mouse): PWA, MapLibre with PMTiles, vehicle profile form (all brief fields, item 1), route list,
     safety wording, "signs and permits override the app" screen before navigation, night theme. Worker 151.
   - Check engine + schema: restriction schema with provenance, TS check engine with UNKNOWN never safe, exceeded
     limit blocks with no override, failed check = unverified. Worker 152 (after 150 sketches the edge format).
@@ -59,7 +60,7 @@ Challenges to the brief's stack:
   round ships to the test site with a short changelog and a QA pass/fail list.
 
 ## Who does what
-- Software Products Manager: plan, architecture, integration, verification in a real browser, GitHub + Pages.
+- Development Manager: plan, architecture, integration, verification in a real browser, GitHub + Pages.
 - Data and Research Manager: sources, licences, DATA_SOURCES.md, Python pipeline -> restriction store, driver research.
 - QA and Safety Manager: safety tests, route checks, UX review, release gate (can block a release on a safety rule).
 
