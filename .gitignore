@@ -13,3 +13,5 @@ vitest-results.json
 __pycache__/
 *.osm.pbf.tmp
 *.tmp.pbf
+# public store export (built by the pipeline, deployed with the app; ODbL derived database)
+apps/web/public/data/*.json*
