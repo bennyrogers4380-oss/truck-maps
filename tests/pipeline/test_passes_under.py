@@ -145,3 +145,23 @@ def test_g5l_shared_node_with_a_layered_structure_is_never_implicit_under():
     joined = way(900000316, [3, 2], [(0.0, -0.001), (0.001, 0.0)])
     rows = pu.derive([BRIDGE, joined])
     assert not any(r.get("method") == "implicit_layer0" for r in rows_for(rows, 900000316))
+
+
+# --- QA decision (2026-12-30): barrier/landuse ways (bridge parapets: layer=1 wall, fence, railing) are not overhead
+# structures. Drop such a crossing ONLY when a real structure (bridge, building, man_made, etc.) covers the same
+# crossing of that road; a barrier with no structure there stays reported as unknown (the bridge may be unmapped).
+
+def test_g5m_parapet_on_a_mapped_bridge_is_dropped():
+    parapet = raw(900000320, [30, 31], [(-0.001, 0.00001), (0.001, 0.00001)], barrier="wall", layer="1")
+    rows = pu.derive([BRIDGE, parapet, ROAD_UNDER])
+    assert (900000302, 900000301) in pairs(rows), "the bridge itself is still over the road"
+    assert not any(r.get("structure_way_id") == 900000320 or r.get("otherWay") == 900000320 for r in rows), "parapet noise"
+
+
+@pytest.mark.parametrize("tags", [{"barrier": "wall", "layer": "1"}, {"barrier": "fence", "layer": "1"},
+                                  {"landuse": "railway", "layer": "1"}])
+def test_g5n_barrier_with_no_structure_there_is_kept_as_unknown(tags):
+    lone = raw(900000321, [32, 33], [(-0.001, 0.0), (0.001, 0.0)], **tags)
+    mine = rows_for(pu.derive([lone, ROAD_UNDER]), 900000302)
+    assert mine, "a layer=1 barrier over a road with no mapped bridge must not vanish (the bridge may be unmapped)"
+    assert any(r.get("unknown") or r.get("structure_way_id") == 900000321 for r in mine)
