@@ -198,6 +198,10 @@ function commonBlock(all: Checked[]): string | null {
 /** QA G9: a route with no store rows at all says so plainly (still UNVERIFIED). */
 export const NO_DATA_MESSAGE = 'No restriction data along this route: the checks could not confirm anything. Check signs.';
 
+/** QA G8: plain words first, technical detail after. */
+export const ROUTING_DOWN_MESSAGE = 'No route could be checked: the routing service is not available. Check signs.';
+export const NO_ROUTE_MESSAGE = 'No route could be found or checked between these points. Check signs.';
+
 export interface PlanDeps { fetchCandidates: FetchCandidates; load: StoreLoader; now?: () => Date }
 
 export async function planRoutes(req: RouteRequest, deps: PlanDeps): Promise<ApiRouteSet> {
@@ -216,11 +220,13 @@ export async function planRoutes(req: RouteRequest, deps: PlanDeps): Promise<Api
       if (!cands || !Array.isArray(cands.routes)) throw new Error('routing service returned no route list');
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      if (round === 0) return { ...set, error: `Routing failed: ${msg}`, rounds: [{ round, candidates: 0, blocked: 0, excluded: 0, error: msg }] };
+      if (round === 0) return { ...set, error: `${ROUTING_DOWN_MESSAGE} (Routing failed: ${msg})`, rounds: [{ round, candidates: 0, blocked: 0, excluded: 0, error: msg }] };
       set.rounds.push({ round, candidates: 0, blocked: 0, excluded: exclude.size, error: msg });
       break; // e.g. the start or destination is itself on an excluded road
     }
     if (round === 0) set.engine = cands.engine;
+    if (round === 0 && cands.routes.length === 0)
+      return { ...set, error: NO_ROUTE_MESSAGE, rounds: [{ round, candidates: 0, blocked: 0, excluded: 0, error: 'routing service returned no routes' }] };
     const fresh = cands.routes.filter((r) => !seenShapes.has(r.shape));
     fresh.forEach((r) => seenShapes.add(r.shape));
     // Every candidate is checked, every round: nothing from an earlier round is reused (SPEC routing 9).

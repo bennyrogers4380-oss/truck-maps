@@ -15,7 +15,7 @@ const VALHALLA_URL = (process.env.VALHALLA_URL ?? 'http://127.0.0.1:8002').repla
 const STORE_PATH = process.env.STORE_PATH ?? path.join(REPO, 'apps/web/public/data/restrictions-seq.v1.json');
 const ORIGINS = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173')
   .split(',').map((s) => s.trim()).filter(Boolean);
-const VALHALLA_TIMEOUT_MS = 30_000;
+const VALHALLA_TIMEOUT_MS = Number(process.env.VALHALLA_TIMEOUT_MS ?? 10_000); // a route takes well under 1 s once up
 
 // truck_route.py serves one request at a time: queue ours so a second phone doesn't get a refused connection.
 let chain: Promise<unknown> = Promise.resolve();
