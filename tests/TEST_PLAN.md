@@ -189,7 +189,8 @@ UX blockers, and the build/commit hash. Any R or V failure = **NO RELEASE**. Onl
 ### 5.1 Gate for the first phone test build (Cloudflare, M2)
 Each line is PASS / FAIL / N/A with evidence (command output, screenshot path). "Block" lines = NO RELEASE if they fail.
 Commit, build hash and URL go at the top of the list on the board.
-1. Block: `npx vitest run tests/safety`: 0 fail. Skips allowed only for `production build` when `BUILD_DIR` is unset.
+1. Block: `npx vitest run tests/safety`: 0 fail and 0 skips, with `BUILD_DIR` and `ROUTE_RUN_DIR` set (the G9 route set runs locally against Valhalla and
+   the real store). CI only: `scripts/safety-gate.mjs` lets the route set skip when `ROUTE_RUN_DIR` is unset.
 2. Block: build scan on the deployed bundle (`BUILD_DIR=apps/web/dist npx vitest run tests/safety/build-scan.test.ts`):
    R2-01 no safe/legal wording, N-07 no approved/authorised route wording, R6-01 no fixtures, R6-04 no NHVR data.
 3. Block: CI safety gate green on the release commit (skipped safety test = fail).

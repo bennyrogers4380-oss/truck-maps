@@ -4,6 +4,9 @@
 // One stated exception: the "production build" scan in build-scan.test.ts may skip only while the repo has
 // no front end yet (no apps/web/package.json). Once the web app exists, CI builds it and sets BUILD_DIR, and a
 // skip there fails too.
+// Second stated exception (QA, 2026-12-30): the G9 real route set (route-set.test.ts) needs a local Valhalla run
+// and the real store (data/local, never in git), so it may skip only in CI (CI set) when ROUTE_RUN_DIR is unset.
+// Locally, and at the release gate, a skip there still fails: run it with ROUTE_RUN_DIR (see the test file).
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve, relative, sep } from 'node:path';
 
@@ -23,7 +26,9 @@ for (const file of report.testResults ?? []) {
     if (t.status === 'failed') problems.push(`FAILED  ${rel}: ${name}`);
     else if (isSafety && t.status !== 'passed') {
       const allowed = !hasWeb && rel === 'tests/safety/build-scan.test.ts' && t.ancestorTitles?.[0] === 'production build';
+      const routeSetInCi = !!process.env.CI && !process.env.ROUTE_RUN_DIR && rel === 'tests/safety/route-set.test.ts';
       if (allowed) console.log(`warning: skipped (no apps/web yet) ${rel}: ${name}`);
+      else if (routeSetInCi) console.log(`warning: skipped in CI (needs a local Valhalla run; ROUTE_RUN_DIR unset) ${rel}: ${name}`);
       else problems.push(`SKIPPED = FAIL  ${rel}: ${name}`);
     }
   }
