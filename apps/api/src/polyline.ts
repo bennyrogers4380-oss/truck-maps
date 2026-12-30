@@ -37,3 +37,22 @@ export function midpoint(points: [number, number][], a: number, b: number): [num
   }
   return seg[seg.length - 1];
 }
+
+/** Midpoint of points[a..b] plus the travel bearing there (degrees from north, in point order). */
+export function midpointWithHeading(points: [number, number][], a: number, b: number): { at: [number, number]; heading: number | null } {
+  const at = midpoint(points, a, b);
+  const seg = points.slice(Math.max(0, a), Math.min(points.length - 1, b) + 1);
+  if (seg.length < 2) return { at, heading: null };
+  // bearing of the longest piece of this edge: stable enough for Valhalla's +-20 degree heading filter
+  let best = 0, k0 = 0;
+  for (let k = 0; k < seg.length - 1; k++) {
+    const d = Math.hypot(seg[k + 1][0] - seg[k][0], (seg[k + 1][1] - seg[k][1]) * Math.cos((seg[k][0] * Math.PI) / 180));
+    if (d > best) { best = d; k0 = k; }
+  }
+  if (best === 0) return { at, heading: null };
+  const [la1, lo1] = seg[k0].map((x) => (x * Math.PI) / 180);
+  const [la2, lo2] = seg[k0 + 1].map((x) => (x * Math.PI) / 180);
+  const y = Math.sin(lo2 - lo1) * Math.cos(la2);
+  const x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(lo2 - lo1);
+  return { at, heading: ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360 };
+}

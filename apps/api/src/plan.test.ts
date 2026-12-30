@@ -90,6 +90,7 @@ describe('Truck API planRoutes', () => {
     expect(queries).toHaveLength(2);
     expect(queries[0].exclude_locations).toEqual([]);
     expect(queries[1].exclude_locations.length).toBeGreaterThan(0);
+    for (const p of queries[1].exclude_locations) { expect(typeof p.heading).toBe("number"); expect(typeof p.bridge).toBe("boolean"); }
     expect(l.calls()).toBe(2);
     expect(set.routes[0].round).toBe(1);
     expect(set.routes[0].check.status).not.toBe('BLOCKED');
@@ -151,5 +152,26 @@ describe('Truck API planRoutes', () => {
   it('rejects points outside SEQ and bad axle groups', () => {
     expect(() => parseRequest({ from: [-33.86, 151.2], to: [-27.44, 153.03], vehicle: SEMI })).toThrow(/outside South East Queensland/);
     expect(() => parseRequest({ from: [-27.4897, 153.0355], to: [-27.4436, 153.0386], vehicle: { ...SEMI, axleGroups: [{ type: 'x', axles: 1, massT: 6 }] } })).toThrow(InputError);
+  });
+
+  it('one-way: data file missing => UNVERIFIED; driven against oneway=-1 => UNVERIFIED; oneway=yes backward => BLOCKED by the engine', async () => {
+    const st = loaderOf(store({ [BOTH]: [{ kind: 'maxheight', value: 5 }] })).load;
+    const noData = structuredClone(R0); noData.edges.forEach((e) => { e.oneway_known = false; });
+    expect((await planRoutes(REQ, { fetchCandidates: fetcher([[noData]]).f, load: st })).routes[0].check.status).toBe('UNVERIFIED');
+    const fwd = structuredClone(R0); const i = fwd.edges.findIndex((e) => e.direction === 'forward'); fwd.edges[i].oneway = '-1';
+    const a = await planRoutes(REQ, { fetchCandidates: fetcher([[fwd]]).f, load: st });
+    expect(a.routes[0].check.status).toBe('UNVERIFIED');
+    expect(a.routes[0].check.message).toMatch(/against a one-way/);
+    const back = structuredClone(R0); back.edges[i].oneway = 'yes'; back.edges[i].direction = 'backward';
+    const b = await planRoutes(REQ, { fetchCandidates: fetcher([[back]]).f, load: st });
+    expect(b.routes[0].check.status).toBe('BLOCKED');
+  });
+
+  it('coverage: overlapping or out-of-order shape ranges, or a length mismatch => UNVERIFIED', async () => {
+    const st = loaderOf(store({ [BOTH]: [{ kind: 'maxheight', value: 5 }] })).load;
+    const swapped = structuredClone(R0); [swapped.edges[4], swapped.edges[5]] = [swapped.edges[5], swapped.edges[4]];
+    const longer = structuredClone(R0); longer.length_km += 1;
+    for (const r of [swapped, longer])
+      expect((await planRoutes(REQ, { fetchCandidates: fetcher([[r]]).f, load: st })).routes[0].check.status).toBe('UNVERIFIED');
   });
 });
