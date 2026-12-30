@@ -12,6 +12,10 @@ const FIX: Provenance = {
 
 // Synthetic lines drawn across the SEQ map area. They do not follow any real road.
 const line = (pts: [number, number][]) => pts;
+// Contract v2 fields: one segment per synthetic edge, and a fixed check id per demo route.
+const T = '2026-12-30T00:00:00Z';
+const seg = (i: number, osmWayId: number, status: 'PASS' | 'BLOCKED' | 'UNKNOWN', reason?: string) =>
+  ({ edgeIndex: i, osmWayId, status, reasons: reason ? [reason] : [], sources: reason ? [FIX] : [] });
 
 export const DEMO_ROUTE_SET: RouteResultSet = {
   requestId: 'fixture-demo-1',
@@ -28,7 +32,9 @@ export const DEMO_ROUTE_SET: RouteResultSet = {
         status: 'NO_KNOWN_RESTRICTION',
         message: 'Every item on this route has known limits within your vehicle values.',
         findings: [],
+        segments: [seg(0, 900000000, 'PASS')],
         actions: ['start', 'details'],
+        checkId: 'fixture-check-a', checkedAt: T,
       },
     },
     {
@@ -46,7 +52,10 @@ export const DEMO_ROUTE_SET: RouteResultSet = {
           { restrictionId: 'fixture-b2', osmWayId: 900000002, kind: 'maxheight', result: 'unknown', limit: null,
             vehicleValue: 4.3, message: 'Synthetic overpass 2: no height limit data', provenance: FIX },
         ],
+        segments: [seg(0, 900000001, 'UNKNOWN', 'Synthetic bridge 1: no mass limit data'),
+          seg(1, 900000002, 'UNKNOWN', 'Synthetic overpass 2: no height limit data')],
         actions: ['start', 'details'],
+        checkId: 'fixture-check-b', checkedAt: T,
       },
     },
     {
@@ -62,7 +71,9 @@ export const DEMO_ROUTE_SET: RouteResultSet = {
           { restrictionId: 'fixture-c1', osmWayId: 900000003, kind: 'maxheight', result: 'exceeded', limit: 4.1,
             vehicleValue: 4.3, message: 'Synthetic underpass 3: height limit 4.1 m', provenance: FIX },
         ],
+        segments: [seg(0, 900000003, 'BLOCKED', 'Synthetic underpass 3: height limit 4.1 m')],
         actions: ['details'],
+        checkId: 'fixture-check-c', checkedAt: T,
       },
     },
     {
@@ -77,7 +88,9 @@ export const DEMO_ROUTE_SET: RouteResultSet = {
         findings: [
           { restrictionId: null, result: 'check_failed', message: 'Restriction store unavailable (fixture)' },
         ],
+        segments: [{ edgeIndex: 0, osmWayId: 900000004, status: 'UNKNOWN', reasons: ['Restriction store unavailable (fixture)'], sources: [] }],
         actions: ['details'],
+        checkId: 'fixture-check-d', checkedAt: T,
       },
     },
   ],

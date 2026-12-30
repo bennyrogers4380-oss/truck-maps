@@ -1,7 +1,7 @@
 import type { RestrictionKind } from './types';
 
 const LENGTH_KINDS = new Set<RestrictionKind>(['maxheight', 'maxwidth', 'maxlength']);
-const MASS_KINDS = new Set<RestrictionKind>(['maxweight', 'maxaxleload']);
+const MASS_KINDS = new Set<RestrictionKind>(['maxweight', 'maxaxleload', 'max_axle_group']);
 
 const NUM = String.raw`(\d+(?:[.,]\d+)?)`;
 const METRIC = new RegExp(String.raw`^${NUM}\s*(m|metres?|meters?|cm|mm)?$`);
