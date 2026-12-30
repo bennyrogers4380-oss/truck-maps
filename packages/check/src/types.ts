@@ -146,6 +146,10 @@ export interface UnderEntry {
   structureWayId?: number;
   /** Non-OSM structure id (TMR, QR), when known. */
   structureRef?: string;
+  /** For 'unknown' entries: the way this road crosses (over or under it is not known). */
+  otherWayId?: number;
+  /** e.g. 'osm_layer_crossing', 'implicit_layer0'. */
+  method?: string;
   /** 'unknown' = a crossing exists but over/under could not be settled => height UNKNOWN. */
   status: 'under' | 'unknown';
   provenance?: Provenance;
