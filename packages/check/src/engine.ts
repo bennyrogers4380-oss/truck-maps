@@ -142,18 +142,33 @@ function compare(kind: RestrictionKind, limit: number, r: Restriction, ctx: Ctx)
     case 'maxlength': { const m = entered(v.lengthM); return m === null ? notEntered('vehicle length') : cmp(m); }
     case 'maxweight': { const m = entered(v.grossMassT); return m === null ? notEntered('vehicle gross mass') : cmp(m); }
     case 'maxaxleload': {
-      // Single-axle limit: compared with single axles. A multi-axle group's axles are compared using the group mass
-      // shared evenly over its axles (the lightest the heaviest axle can be): over the limit => certainly over.
+      // Single-axle limit (SPEC routing 7). Only group masses are entered, so how a multi-axle group's mass splits
+      // over its axles is not known (R1: never inferred). A single axle is compared directly. A multi-axle group is
+      // certainly within if its whole mass is at or under the limit, certainly over if its even share is over it
+      // (some axle carries at least the even share), and UNKNOWN in between.
       const groups = axleGroups(v);
       if (!groups || groups.some(g => entered(g.massT) === null || !(g.axles >= 1))) return notEntered('axle group masses');
-      let worst: { mass: number; g: AxleGroup } | null = null;
+      const L = milli(limit);
+      let over: Compared | null = null, unknownG: AxleGroup | null = null, atLimit: Compared | null = null, heaviest: AxleGroup | null = null;
       for (const g of groups) {
-        const per = (g.massT as number) / Math.round(g.axles);
-        if (!worst || per > worst.mass) worst = { mass: per, g };
+        const mass = g.massT as number, n = Math.round(g.axles);
+        if (n === 1) {
+          const c = cmp(mass, `single axle (${g.type})`);
+          if (c.result === 'exceeded' && !over) over = c;
+          else if (c.result === 'at_limit' && !atLimit) atLimit = c;
+        } else if (milli(mass) <= L) {
+          // every axle carries at most the group's whole mass: certainly within
+        } else if (milli(mass / n) > L) {
+          if (!over) over = { ...cmp(mass / n, `${g.type} group of ${n} axles, ${fmt(kind, mass)}: even share per axle`), result: 'exceeded' };
+        } else if (!unknownG) unknownG = g;
+        if (!heaviest || mass > (heaviest.massT as number)) heaviest = g;
       }
-      const g = worst!.g;
-      const what = g.axles === 1 ? `heaviest single axle (${g.type})` : `heaviest axle (${g.type} group of ${g.axles}, load shared evenly)`;
-      return cmp(worst!.mass, what);
+      if (over) return over;
+      if (unknownG) {
+        return { result: 'unknown', mine: null, detail: `how the ${unknownG.type} group's ${fmt(kind, unknownG.massT as number)} splits over its ${Math.round(unknownG.axles)} axles isn't known, so the ${fmt(kind, limit)} single axle limit can't be checked` };
+      }
+      if (atLimit) return atLimit;
+      return { result: 'within', mine: heaviest!.massT, detail: `every axle at or under the posted ${fmt(kind, limit)} single axle limit (heaviest group ${heaviest!.type} ${fmt(kind, heaviest!.massT as number)})` };
     }
     case 'max_axle_group': {
       const groups = axleGroups(v);
@@ -368,12 +383,13 @@ function runChecks(edges: Edge[], store: StoreData, vehicle: Vehicle, marginM: n
     for (const sid of structures) {
       const above = byWay.get(sid) ?? [];
       if (above.length) lookupHit = true;
-      // The structure's own heights (every direction and variant) also apply to the road below: stricter wins.
-      // This can only over-block (a truss's deck clearance), so the finding says which way it came from.
+      // The structure's own maxheight limits traffic ON it (e.g. a truss portal over its deck). It is also applied to
+      // the road below as an extra limit (it can block, stricter wins; the finding says which way it came from), but
+      // it says nothing about the opening underneath, so it never clears the clearance: only a known maxheight on
+      // the road driven does (where OSM and TMR/BCC/QR clearances are tagged, EXPORT.md).
       const heights = above.filter(r => r.kind === 'maxheight' && appliesToVehicle(r, vehicle));
       fs.push(...evaluateWay(heights, sid, ctx, 'structure'));
-      const known = heights.some(r => validProvenance(r.provenance) && finite(r.value) && r.value > 0);
-      if (!known && !roadHasHeight) {
+      if (!roadHasHeight) {
         engine({ osmWayId: sid, kind: 'maxheight', limit: null, result: 'unknown', taggedOn: 'structure',
           message: `${WORDING.unknown}: structure overhead with no clearance data (OSM way ${sid})` });
       }

@@ -185,6 +185,7 @@ d('Over vs under (SPEC routing 4, only what SPEC says so far)', () => {
   });
   it('V-04 mass limit on a bridge does not apply to the road passing under it', async () => {
     const res = await engine.checkRoute([under(900000032, 900000033)], semi, ok([
+      r({ osmWayId: 900000032, kind: 'maxheight', value: 5.0 }),   // clearance on the road below (U-03)
       r({ osmWayId: 900000033, kind: 'maxweight', value: 10 }),
       r({ osmWayId: 900000033, kind: 'maxheight', value: 5.0 }),
     ]));
