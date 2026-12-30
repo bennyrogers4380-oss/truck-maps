@@ -15,12 +15,20 @@ ways' own geometries (never nearest-point snapping). Rules for a truck-usable ro
 5. layer(S) == layer(R)                                       -> unknown (equal_layers)
 6. layer(S) < layer(R)                                        -> R is over S: no row for R.
 Special case: R is itself a bridge and S is a `man_made=bridge` outline: R is the deck inside that outline, skipped.
+Barrier / landuse ways (S has `barrier=*` or `landuse=*` and is not a highway, railway, bridge, building or
+man_made structure; e.g. a layer=1 bridge parapet wall, fence or railing): never an overhead structure. A crossing
+that rules 1-5 would report gives `unknown` with method `barrier_only` (the bridge may be unmapped), and it is
+dropped only when a real structure covers the same crossing of R: R has another row within COVER_M metres of the
+crossing point whose way is a bridge, man_made=bridge or other man_made structure, building or covered way, or
+that is `under` (QA decision 2026-12-30, tests g5m / g5n).
 
 `unknown` rows carry no structure (structure_way_id None) and the other way's id in other_way_id: the engine
 treats them as UNKNOWN height on the road. Structures are any way (road, railway, footway, cycleway,
 man_made=bridge, ...) of any status (disused, abandoned, construction count too).
 """
 from __future__ import annotations
+
+import math
 
 from .parse import parse_layer
 
@@ -48,6 +56,24 @@ def _yes(v) -> bool:
     return v is not None and v != "no"
 
 
+COVER_M = 30.0  # a barrier crossing within this distance of a real structure's crossing of the same road is dropped
+
+
+def is_barrier_like(tags) -> bool:
+    """barrier=* / landuse=* ways that are not themselves a road, railway or structure (parapets, fences, areas)."""
+    if "barrier" not in tags and "landuse" not in tags:
+        return False
+    return not ("highway" in tags or "railway" in tags or _yes(tags.get("bridge")) or "building" in tags
+                or "man_made" in tags or _yes(tags.get("covered")))
+
+
+def is_real_structure(tags) -> bool:
+    """A way that can really be overhead: bridge, man_made=* structure (bridge, gantry, pipeline, ...), building,
+    covered way."""
+    return (_yes(tags.get("bridge")) or "man_made" in tags or ("building" in tags and tags.get("building") != "no")
+            or _yes(tags.get("covered")))
+
+
 def is_candidate(tags) -> bool:
     """Ways that can be over or under a road: any highway, railway, man_made=bridge, or anything with bridge/layer."""
     return ("highway" in tags or "railway" in tags or tags.get("man_made") == "bridge" or _yes(tags.get("bridge"))
@@ -66,13 +92,19 @@ def way_attrs(tags) -> dict:
     else:
         eff, implicit = layer, False
     return {"eff": eff, "implicit": implicit, "bridge": _yes(tags.get("bridge")),
-            "man_made_bridge": tags.get("man_made") == "bridge", "truck": truck_usable(tags)}
+            "man_made_bridge": tags.get("man_made") == "bridge", "truck": truck_usable(tags),
+            "barrier": is_barrier_like(tags), "structure": is_real_structure(tags)}
 
 
 def classify(r: dict, s: dict, shared: bool) -> dict | None:
     """Rules above for road attrs r crossing way attrs s. Returns {status, method, confidence, reason} or None."""
     if r["bridge"] and s["man_made_bridge"]:
         return None
+    if s.get("barrier"):
+        cls = classify(r, {**s, "barrier": False}, shared)
+        if cls is None:
+            return None
+        return {"status": "unknown", "method": "barrier_only", "confidence": "low", "reason": "barrier_or_landuse"}
     if shared:
         return {"status": "unknown", "method": "osm_layer_crossing", "confidence": "low", "reason": "shared_node"}
     if r["eff"] is None or s["eff"] is None:
@@ -126,6 +158,29 @@ def make_row(road_id, other_id, cls, point=None) -> dict:
             "reason": cls["reason"], "point": point}
 
 
+def _metres(p, q) -> float:
+    k = math.cos(math.radians((p[1] + q[1]) / 2))
+    return math.hypot((p[0] - q[0]) * 111320.0 * k, (p[1] - q[1]) * 110540.0)
+
+
+def covers(row: dict, other_attrs: dict) -> bool:
+    """Does this row show a real structure over the road (for dropping a nearby barrier_only row)?"""
+    return row["method"] != "barrier_only" and (row["status"] == "under" or bool(other_attrs.get("structure")))
+
+
+def covered(barrier_point, cover_points) -> bool:
+    return any(_metres(barrier_point, q) <= COVER_M for q in cover_points)
+
+
+def drop_covered_barriers(rows: list[dict], attrs: dict) -> list[dict]:
+    cover = {}
+    for r in rows:
+        if r["point"] is not None and covers(r, attrs.get(r["other_way_id"], {})):
+            cover.setdefault(r["road_way_id"], []).append(r["point"])
+    return [r for r in rows if r["method"] != "barrier_only" or r["point"] is None
+            or not covered(r["point"], cover.get(r["road_way_id"], ()))]
+
+
 def derive(ways: list[dict]) -> list[dict]:
     """QA contract (tests/pipeline/test_passes_under.py): ways = [{id, nodes, coords, tags}] -> rows.
 
@@ -145,4 +200,4 @@ def derive(ways: list[dict]) -> list[dict]:
             cls = classify(attrs[r["id"]], attrs[s["id"]], bool(set(r["nodes"]) & set(s["nodes"])))
             if cls:
                 rows.append(make_row(r["id"], s["id"], cls, p))
-    return rows
+    return drop_covered_barriers(rows, attrs)

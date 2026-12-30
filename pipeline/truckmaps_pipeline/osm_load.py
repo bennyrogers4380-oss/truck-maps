@@ -242,7 +242,7 @@ def load_osm(con, pbf: Path, source: dict, idx_path: Path, clearance_lines=None,
     db = sqlite3.connect(str(tmpdb))
     db.executescript("""PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA cache_size = -16000;
         CREATE TABLE w (id INTEGER PRIMARY KEY, eff INTEGER, implicit INTEGER, bridge INTEGER, mmb INTEGER,
-                        truck INTEGER, nodes BLOB);
+                        truck INTEGER, nodes BLOB, barrier INTEGER, struct INTEGER);
         CREATE TABLE seg (id INTEGER PRIMARY KEY, way INTEGER, x1 REAL, y1 REAL, x2 REAL, y2 REAL);
         CREATE VIRTUAL TABLE segidx USING rtree(id, minx, maxx, miny, maxy);""")
     limit_nodes = {}  # node id -> (tags dict, lon, lat)
@@ -264,7 +264,7 @@ def load_osm(con, pbf: Path, source: dict, idx_path: Path, clearance_lines=None,
             continue
         a = pu.way_attrs(tags)
         wbuf.append((o.id, a["eff"], int(a["implicit"]), int(a["bridge"]), int(a["man_made_bridge"]), int(a["truck"]),
-                     array("q", (n.ref for n in o.nodes)).tobytes()))
+                     array("q", (n.ref for n in o.nodes)).tobytes(), int(a["barrier"]), int(a["structure"])))
         for (x1, y1), (x2, y2) in zip(coords, coords[1:]):
             segid += 1
             sbuf.append((segid, o.id, x1, y1, x2, y2))
@@ -273,11 +273,11 @@ def load_osm(con, pbf: Path, source: dict, idx_path: Path, clearance_lines=None,
                 if tags.get(k):
                     structure_refs[tags[k]].append(o.id)
         if len(sbuf) > 20000:
-            db.executemany("INSERT INTO w VALUES (?,?,?,?,?,?,?)", wbuf)
+            db.executemany("INSERT INTO w VALUES (?,?,?,?,?,?,?,?,?)", wbuf)
             db.executemany("INSERT INTO seg VALUES (?,?,?,?,?,?)", sbuf)
             wbuf.clear()
             sbuf.clear()
-    db.executemany("INSERT INTO w VALUES (?,?,?,?,?,?,?)", wbuf)
+    db.executemany("INSERT INTO w VALUES (?,?,?,?,?,?,?,?,?)", wbuf)
     db.executemany("INSERT INTO seg VALUES (?,?,?,?,?,?)", sbuf)
     db.execute("INSERT INTO segidx SELECT id, MIN(x1, x2), MAX(x1, x2), MIN(y1, y2), MAX(y1, y2) FROM seg")
     db.execute("CREATE INDEX seg_way ON seg(way)")
@@ -296,14 +296,26 @@ def load_osm(con, pbf: Path, source: dict, idx_path: Path, clearance_lines=None,
     def attrs(wid):
         a = attrs_cache.get(wid)
         if a is None:
-            eff, imp, br, mmb, truck, nodes = db.execute("SELECT eff, implicit, bridge, mmb, truck, nodes FROM w "
-                                                         "WHERE id = ?", (wid,)).fetchone()
+            eff, imp, br, mmb, truck, nodes, bar, st = db.execute(
+                "SELECT eff, implicit, bridge, mmb, truck, nodes, barrier, struct FROM w WHERE id = ?", (wid,)).fetchone()
             a = {"eff": eff, "implicit": bool(imp), "bridge": bool(br), "man_made_bridge": bool(mmb),
-                 "truck": bool(truck), "nodes": set(array("q", nodes))}
+                 "truck": bool(truck), "nodes": set(array("q", nodes)), "barrier": bool(bar), "structure": bool(st)}
             if len(attrs_cache) > 50000:
                 attrs_cache.clear()
             attrs_cache[wid] = a
         return a
+
+    barrier_rows = []
+    cover_points = defaultdict(list)  # road -> crossing points of real structures over it
+
+    def add_row(row):
+        road, other = row["road_way_id"], row["other_way_id"]
+        prow_buf.append((road, row["structure_way_id"], other, row["method"], row["status"], row["reason"], sid, lic,
+                         ret, row["confidence"], gpkg.point_blob(*row["point"])))
+        stats[f"crossings_{row['status']}"] += 1
+        stats[f"crossings_{row['status']}_{row['method']}"] += 1
+        keep_ways.add(road)
+        keep_ways.add(other)
 
     for road, other, p in _compute_crossings(tmpdb, log=log):
         ra, oa = attrs(road), attrs(other)
@@ -311,14 +323,21 @@ def load_osm(con, pbf: Path, source: dict, idx_path: Path, clearance_lines=None,
         if cls is None:
             continue
         row = pu.make_row(road, other, cls, p)
-        prow_buf.append((road, row["structure_way_id"], other, row["method"], row["status"], row["reason"], sid, lic,
-                         ret, row["confidence"], gpkg.point_blob(*p)))
-        stats[f"crossings_{row['status']}"] += 1
-        stats[f"crossings_{row['status']}_{row['method']}"] += 1
-        keep_ways.add(road)
-        keep_ways.add(other)
+        if row["method"] == "barrier_only":
+            was = pu.classify(ra, {**oa, "barrier": False}, bool(ra["nodes"] & oa["nodes"]))
+            stats[f"barrier_crossings_were_{was['status']}"] += 1  # what the old rules gave (coverage / QA)
+            barrier_rows.append(row)  # kept or dropped once every crossing of the road is known
+            continue
+        if pu.covers(row, oa):
+            cover_points[road].append(p)
+        add_row(row)
         if len(prow_buf) > 5000:
             _ins_pu(con, prow_buf)
+    for row in barrier_rows:
+        if pu.covered(row["point"], cover_points.get(row["road_way_id"], ())):
+            stats["crossings_barrier_dropped_covered"] += 1
+        else:
+            add_row(row)
     _ins_pu(con, prow_buf)
     con.commit()
     db.close()

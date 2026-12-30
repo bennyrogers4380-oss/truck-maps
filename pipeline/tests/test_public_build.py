@@ -226,3 +226,51 @@ def test_hgv_access_loaded_and_exported(tmp_path):
     assert [(x["kind"], x["rawValue"], x["direction"]) for x in r801] == [("hgv_access", "destination", "forward")]
     # hgv=no on a gate node is not spread onto the ways through it
     assert all("n2" not in x["id"] for x in r800 + r801)
+
+
+
+
+BARRIER_XML = """<?xml version='1.0' encoding='UTF-8'?>
+<osm version="0.6" generator="truck-maps test fixture">
+ <node id="1" version="1" lat="-27.5000" lon="153.0000"/>
+ <node id="2" version="1" lat="-27.5000" lon="153.0100"/>
+ <node id="3" version="1" lat="-27.50005" lon="153.0000"/>
+ <node id="4" version="1" lat="-27.50005" lon="153.0100"/>
+ <node id="5" version="1" lat="-27.4950" lon="153.0050"/>
+ <node id="6" version="1" lat="-27.5050" lon="153.0050"/>
+ <node id="7" version="1" lat="-27.4800" lon="153.0000"/>
+ <node id="8" version="1" lat="-27.4800" lon="153.0100"/>
+ <node id="9" version="1" lat="-27.4750" lon="153.0050"/>
+ <node id="10" version="1" lat="-27.4850" lon="153.0050"/>
+ <way id="100" version="1">
+  <nd ref="1"/><nd ref="2"/><tag k="highway" v="primary"/><tag k="bridge" v="yes"/><tag k="layer" v="1"/>
+ </way>
+ <way id="101" version="1">
+  <nd ref="3"/><nd ref="4"/><tag k="barrier" v="wall"/><tag k="layer" v="1"/>
+ </way>
+ <way id="200" version="1">
+  <nd ref="5"/><nd ref="6"/><tag k="highway" v="secondary"/>
+ </way>
+ <way id="102" version="1">
+  <nd ref="7"/><nd ref="8"/><tag k="barrier" v="fence"/><tag k="layer" v="1"/>
+ </way>
+ <way id="201" version="1">
+  <nd ref="9"/><nd ref="10"/><tag k="highway" v="secondary"/>
+ </way>
+</osm>
+"""
+
+
+def test_barrier_crossings_dropped_only_under_a_real_structure(tmp_path):
+    f = tmp_path / "barrier.osm"
+    f.write_text(BARRIER_XML, encoding="utf-8")
+    con = gpkg.open_store(tmp_path / "s.gpkg")
+    insert_source(con, OSM)
+    stats = load_osm(con, f, OSM, tmp_path / "idx", log=lambda *a: None)["stats"]
+    pu = sorted(con.execute("SELECT road_way_id, structure_way_id, other_way_id, status, method, confidence "
+                            "FROM passes_under").fetchall())
+    # road 200: the bridge is over it; its parapet wall 5.5 m away is dropped. Road 201: a lone layer=1 fence with no
+    # mapped structure stays as an unknown (the bridge may be unmapped).
+    assert pu == [(200, 100, 100, "under", "implicit_layer0", "medium"),
+                  (201, None, 102, "unknown", "barrier_only", "low")]
+    assert stats["crossings_barrier_dropped_covered"] == 1 and stats["barrier_crossings_were_under"] == 2
