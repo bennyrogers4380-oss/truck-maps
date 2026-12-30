@@ -31,10 +31,12 @@ Challenges to the brief's stack:
 4. **Map tiles: self-built PMTiles** (Planetiler or tilemaker from the Geofabrik Australia extract clipped to SEQ),
    hosted with the app on Pages. No public OSM tile servers.
 
-## Hosting (recommended: A)
-- **A. Pages + home backend behind a free tunnel (recommended).** Front end and tiles on GitHub Pages (approved).
-  API + Valhalla on the laptop or PC. Tunnel: Cloudflare Tunnel. A quick tunnel needs no account but its URL changes
-  each start; a fixed URL needs a free Cloudflare account (**Ben's decision**). Works only while that machine is on.
+## Hosting (Ben, 2026-12-30: use the game's Cloudflare account and deploy there)
+- **A. Cloudflare (chosen).** Front end deployed to the game's Cloudflare account (wrangler is logged in on the
+  laptop). API + Valhalla on the laptop or PC behind a named Cloudflare Tunnel on the same account (fixed URL). Works
+  only while that machine is on. GitHub Pages stays as a backup copy of the front end.
+  Map tiles: Cloudflare static files are capped at 25 MiB each, so the SEQ PMTiles go on GitHub Pages (100 MB cap)
+  or are split by zoom; R2 only if it needs no payment details (ask Ben first).
 - B. Free cloud VM (Oracle Cloud Always Free ARM): always on, but sign-up needs a card and is fiddly. Later option.
 - C. Demo mode with no server: a few precomputed routes served from Pages. Built anyway as the fallback demo and
   as the QA fixture set (labelled, never in production builds).
