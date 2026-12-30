@@ -74,9 +74,10 @@ blocked it. Current drafts: `routing/EDGES.md` (Valhalla edges, PR #4) and `pack
 - Restricted access vehicles (B-doubles, later): every segment off the approved network is flagged, first and last km included.
 - Every reroute reruns every check.
 
-## Hosting (needs your OK before any of it happens)
-- Test site: front end on the game's Cloudflare account (your board answer), or GitHub Pages.
-- Backend (Valhalla + API) runs on the laptop or PC, reached through a Cloudflare Tunnel; works only while that machine is on.
+## Hosting (Ben, 2026-12-30: approved; "Host it on the games paid cloudflare")
+- Everything on the game's paid Cloudflare account ("Toonskiers Game"): front end as static assets on a Worker,
+  Valhalla + the Truck API in Cloudflare Containers (smallest instance, scale to zero). Works with the laptop off.
+- The laptop keeps a local copy (`npm run stack`) for development.
 - NHVR data stays on your machine only (its terms ban publishing). The hosted build uses only redistributable data.
 
 ## Milestones (the brief's, with stops)
