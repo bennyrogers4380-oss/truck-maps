@@ -9,7 +9,8 @@ const r = (p: Partial<Restriction> & Pick<Restriction, 'kind' | 'value' | 'osmWa
   ({ id: `ut-${++n}`, provenance: FIX, fixture: true, ...p });
 const road = (id: number, extra: Partial<Edge> = {}): Edge => ({ osmWayId: id, forward: true, ...extra });
 const ok = (rs: Restriction[]) => async () => rs;
-const truck: Vehicle = { type: 'rigid', heightM: 4.3, widthM: 2.5, lengthM: 12.5, grossMassT: 22, axleGroupMassesT: [6, 16] };
+const truck: Vehicle = { type: 'rigid', heightM: 4.3, widthM: 2.5, lengthM: 12.5, grossMassT: 22,
+  axleGroups: [{ type: 'single', axles: 1, massT: 6 }, { type: 'tandem', axles: 2, massT: 16 }] };
 
 describe('checkRoute', () => {
   it('within limits everywhere => NO_KNOWN_RESTRICTION with start offered', async () => {
@@ -46,16 +47,18 @@ describe('checkRoute', () => {
     expect(res.findings[0].message).toContain('road closed');
   });
 
-  it('network rows are flagged unknown, never silently allowed', async () => {
-    const res = await checkRoute([road(800000008)], truck, ok([r({ osmWayId: 800000008, kind: 'network', value: null })]));
-    expect(res.status).toBe('UNKNOWN_ITEMS');
+  it('network rows are ignored for a general access vehicle', async () => {
+    const res = await checkRoute([road(800000008)], truck, ok([r({ osmWayId: 800000008, kind: 'network', value: 1, appliesTo: 'b-double' }),
+      r({ osmWayId: 800000008, kind: 'maxwidth', value: 3 })]));
+    expect(res.status).toBe('NO_KNOWN_RESTRICTION');
+    expect(res.segments[0].offNetwork).toBeUndefined();
   });
 
-  it('axle load uses the heaviest axle group; missing axle masses => unknown', async () => {
-    const lim = ok([r({ osmWayId: 800000009, kind: 'maxaxleload', value: 16 }), r({ osmWayId: 800000009, kind: 'maxweight', value: 40 })]);
+  it('single-axle limit: tandem axles use the group mass shared evenly; missing axle masses => unknown', async () => {
+    const lim = ok([r({ osmWayId: 800000009, kind: 'maxaxleload', value: 8 }), r({ osmWayId: 800000009, kind: 'maxweight', value: 40 })]);
     const at = await checkRoute([road(800000009, { isBridge: true })], truck, lim);
-    expect(at.findings.find(f => f.kind === 'maxaxleload')?.result).toBe('at_limit');
-    const none = await checkRoute([road(800000009, { isBridge: true })], { ...truck, axleGroupMassesT: null }, lim);
+    expect(at.findings.find(f => f.kind === 'maxaxleload')?.result).toBe('at_limit'); // 16 t / 2 = 8 t
+    const none = await checkRoute([road(800000009, { isBridge: true })], { ...truck, axleGroups: null }, lim);
     expect(none.status).toBe('UNKNOWN_ITEMS');
   });
 
@@ -150,9 +153,63 @@ describe('checkRoute', () => {
     expect(res.status).toBe('BLOCKED');
   });
 
-  it('an axle load block says it is a conservative check', async () => {
-    const res = await checkRoute([road(800000027)], truck, ok([r({ osmWayId: 800000027, kind: 'maxaxleload', value: 9 })]));
+  it('an axle load block names the axle it compared', async () => {
+    const res = await checkRoute([road(800000027)], truck, ok([r({ osmWayId: 800000027, kind: 'maxaxleload', value: 7 })]));
     expect(res.status).toBe('BLOCKED');
-    expect(res.findings[0].message).toContain('Conservative check');
+    expect(res.findings[0].message).toMatch(/tandem group of 2, load shared evenly/);
   });
+
+  it('a max_axle_group limit with no group type is compared with every group (can only over-block)', async () => {
+    const res = await checkRoute([road(800000028)], truck, ok([r({ osmWayId: 800000028, kind: 'max_axle_group', value: 15 })]));
+    expect(res.status).toBe('BLOCKED');
+    expect(res.findings[0].message).toContain('does not say which group type');
+  });
+
+  it("the store's axleGroup spelling is read as groupType", async () => {
+    const row = { ...r({ osmWayId: 800000029, kind: 'max_axle_group', value: 15 }), axleGroup: 'tri' } as Restriction;
+    const res = await checkRoute([road(800000029)], truck, ok([row]));
+    expect(res.status).toBe('NO_KNOWN_RESTRICTION'); // no tri group on this rigid
+  });
+
+  it("under list from the store: road's own maxheight covers the structure (OSM convention)", async () => {
+    const res = await checkRoute([road(800000030)], truck, async () => ({
+      restrictions: [r({ osmWayId: 800000030, kind: 'maxheight', value: 4.6 })],
+      under: { 800000030: [{ structureWayId: 800000031, status: 'under' as const }] },
+    }));
+    expect(res.status).toBe('NO_KNOWN_RESTRICTION');
+  });
+
+  it("under list from the store: no height anywhere => UNKNOWN; a structure's own height says where it came from", async () => {
+    const under = { 800000032: [{ structureWayId: 800000033, status: 'under' as const }] };
+    const none = await checkRoute([road(800000032)], truck, async () => ({ restrictions: [], under }));
+    expect(none.status).toBe('UNKNOWN_ITEMS');
+    expect(none.segments[0].status).toBe('UNKNOWN');
+    const low = await checkRoute([road(800000032)], truck, async () => ({
+      restrictions: [r({ osmWayId: 800000033, kind: 'maxheight', value: 4.0 })], under }));
+    expect(low.status).toBe('BLOCKED');
+    expect(low.findings[0]).toMatchObject({ taggedOn: 'structure', osmWayId: 800000033 });
+    expect(low.findings[0].message).toContain('tagged on the structure overhead');
+  });
+
+  it("under entry with status 'unknown' or a ref-only structure with no height => UNKNOWN", async () => {
+    for (const u of [{ structureWayId: 800000035, status: 'unknown' as const }, { structureRef: 'QR-123', status: 'under' as const }]) {
+      const res = await checkRoute([road(800000034)], truck, async () => ({
+        restrictions: [r({ osmWayId: 800000034, kind: 'maxwidth', value: 3 })], under: { 800000034: [u] } }));
+      expect(res.segments[0].status).toBe('UNKNOWN');
+    }
+  });
+
+  it('hgv_access: yes is within, destination is unknown', async () => {
+    const yes = await checkRoute([road(800000036)], truck, ok([r({ osmWayId: 800000036, kind: 'hgv_access', value: 1, rawValue: 'yes' })]));
+    expect(yes.status).toBe('NO_KNOWN_RESTRICTION');
+    const dest = await checkRoute([road(800000036)], truck, ok([r({ osmWayId: 800000036, kind: 'hgv_access', value: null, rawValue: 'destination' })]));
+    expect(dest.status).toBe('UNKNOWN_ITEMS');
+  });
+
+  it('a segment with a blocked and an unknown item is BLOCKED and lists only the blocking reason', async () => {
+    const res = await checkRoute([road(800000037, { isBridge: true })], truck, ok([r({ osmWayId: 800000037, kind: 'maxheight', value: 3 })]));
+    expect(res.segments[0].status).toBe('BLOCKED');
+    expect(res.segments[0].reasons).toHaveLength(1);
+  });
+
 });
