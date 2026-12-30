@@ -1,8 +1,9 @@
-# Restriction store schema (DRAFT v0, 2026-12-30, Data and Research Manager)
+# Restriction store schema (DRAFT v1, 2026-12-30, Data and Research Manager)
 
 Status: draft for agreement before parallel work (M0). Matches `packages/check/src/types.ts` (check engine,
-`Restriction` / `Provenance`) and `routing/EDGES.md` (`truck-maps.candidates.v1`). To be re-checked against Ben's
-full brief (Routing logic item 4 onwards) once it is in SPEC.md.
+`Restriction` / `Provenance`) and `routing/EDGES.md` (`truck-maps.candidates.v1`). v1 follows Ben's full brief
+(Routing logic items 4 and 7) and the lead's notes: no nearest-point snapping; gross, single axle and axle group
+limits kept separate with units recorded; OSM maxwidth/maxlength imported for all vehicles.
 
 ## File and builds
 - One **GeoPackage** (SQLite, OGC standard; SpatiaLite functions optional), EPSG:4326, built by the Python
@@ -38,8 +39,10 @@ full brief (Routing logic item 4 onwards) once it is in SPEC.md.
 | `id` | TEXT PK | `id` | stable: `<source_id>:<kind>:<osm_way_id or feature id>:<variant>:<direction>` |
 | `osm_way_id` | INTEGER NULL | `osmWayId` | the way the limit is ON (driving on it). NULL if not matched to OSM yet |
 | `osm_way_version` | INTEGER NULL | `osmWayVersion` | |
-| `kind` | TEXT | `kind` | `maxheight` `maxweight` `maxaxleload` `maxwidth` `maxlength` `closure` `network` |
-| `value` | REAL NULL | `value` | metres / tonnes. **NULL = UNKNOWN** (also for `default`, `none`, `inf`, unparseable). Never "no limit". |
+| `kind` | TEXT | `kind` | `maxheight`, `maxweight` (gross), `maxaxleload` (single axle), `max_axle_group`, `maxwidth`, `maxlength`, `closure`, `network`. Gross, single axle and axle group are never merged (brief item 7). |
+| `axle_group` | TEXT NULL | (extra, needs engine type) | for `max_axle_group`: `single`, `tandem`, `tri`, `quad`; NULL otherwise |
+| `value` | REAL NULL | `value` | metres / tonnes after conversion. **NULL = UNKNOWN** (also for `default`, `none`, `inf`, unparseable). Never "no limit". |
+| `raw_unit` | TEXT NULL | (extra) | unit as written in the source (`m`, `ft-in`, `t`, `st`, `lbs`, `kg`, none); a value with no unit uses the tag's documented default (OSM: m / t) and records `raw_unit = NULL`. Unknown units give `value = NULL`. |
 | `raw_value` | TEXT NULL | `rawValue` | exact source text, e.g. `13'6"`, `4.2 m`, `default` |
 | `raw_tag` | TEXT NULL | (extra) | exact tag key, e.g. `maxheight:physical`, `maxweight:hgv:forward` |
 | `variant` | TEXT NULL | `variant` | `physical`, `signed`, `hgv`, `conditional`, ... NULL for the plain tag. Every variant is its own row; the engine applies the lowest. |
@@ -51,7 +54,7 @@ full brief (Routing logic item 4 onwards) once it is in SPEC.md.
 | `licence` | TEXT | `provenance.licence` | denormalised from `sources` so every row carries it (SPEC safety 5) |
 | `retrieved_at` | TEXT | `provenance.retrievedAt` | denormalised |
 | `confidence` | TEXT | `provenance.confidence` | `high` / `medium` / `low`, rules below |
-| `match_method` | TEXT NULL | (extra) | how a non-OSM feature was joined to `osm_way_id`: `osm_native`, `nearest_way_<n>m`, `manual`; NULL = unmatched |
+| `match_method` | TEXT NULL | (extra) | how a non-OSM feature was joined to `osm_way_id`: `osm_native`, `structure_id` (publisher id also tagged in OSM, e.g. `ref`), `crossing` (feature lies on an OSM layer crossing of the named road and structure), `manual` (reviewed). **Never nearest-point snapping** (brief item 4). NULL = unmatched: the row is kept and listed in the coverage report, shown as a hazard on the map, but never attached to a way and never used to clear anything. |
 | `fixture` | INTEGER 0/1 | `fixture` | |
 | `geom` | GEOMETRY | | LINESTRING (way) or POINT (structure) |
 
@@ -64,7 +67,8 @@ ways, `:signed` 39 in SEQ); a way's own `maxheight` limits traffic on it, bridge
 | `road_way_id` | INTEGER | the way driven on (`EDGES.md` `way_id`) |
 | `structure_way_id` | INTEGER NULL | OSM bridge/rail way above it |
 | `structure_ref` | TEXT NULL | non-OSM structure id (e.g. TMR structure, QR bridge) |
-| `method` | TEXT | `osm_layer_intersection` (geometries cross, structure has `bridge=*` and higher `layer`; no layer tag = no inference, row kept with `confidence=low`), `source_point` (TMR/QR clearance point matched to road), `manual` |
+| `method` | TEXT | `osm_layer_crossing`: the two ways' geometries cross without a shared node, the structure has `bridge=*` and both ways have a `layer` tag with the structure's higher. Any doubt (no layer tag, equal layers, shared node, tunnel/bridge both sides) gives `status = unknown`, never a guess about which is on top. `manual`: reviewed. |
+| `status` | TEXT | `under` (road passes under the structure) or `unknown` (a crossing exists but over/under could not be established: the engine treats it as an UNKNOWN height on the road) |
 | `source_id`, `licence`, `retrieved_at`, `confidence` | | as above |
 
 The height that applies is the restriction on the **road** way (`maxheight` on the way under the structure, OSM
@@ -79,9 +83,9 @@ status, not "approved".
 
 ## Confidence rules (proposed)
 - `high`: official publisher value for that structure/road (TMR clearances, QR/BCC low clearances, NHVR), matched
-  `osm_native` or within 5 m and same name.
-- `medium`: OSM tag on the way (human-mapped, unverified); official value matched by nearest way 5-20 m.
-- `low`: inferred joins (layer-based under-crossing, > 20 m match, stale/frozen layer), unparsed conditions.
+  by `structure_id` or `manual`.
+- `medium`: OSM tag on the way (human-mapped, unverified); official value matched by `crossing`.
+- `low`: stale/frozen layers, unparsed conditions.
 - Confidence never turns a missing value into a known one.
 
 ## Coverage report (M1 deliverable)
@@ -89,7 +93,10 @@ Pipeline writes `data/local/store/COVERAGE.md`: SEQ bridges (OSM `bridge=*` ways
 height / gross / axle limit, and with none; under-crossings with and without a height; split by source and
 confidence; plain verdict if coverage is too poor.
 
+## Conflicts
+Rows are never merged: two sources for the same way and kind stay as two rows, the engine applies the stricter and
+names every source (QA conflict flags). The coverage report counts ways where sources disagree.
+
 ## Open questions
-1. Full brief item 4+ may change the over/under model.
-2. Engine wants `axleGroupMassesT`; OSM has only `maxaxleload`. Axle-group limits from TMR/NHVR? (unknown yet)
-3. `maxwidth` / `maxlength` included for completeness; are they in scope for M1?
+1. Engine needs `max_axle_group` in `RestrictionKind` and an `axleGroup` field (check-engine owner).
+2. Axle-group limits: OSM has no settled tag (`maxaxleload` is single axle); TMR/NHVR sources TBC in M1.
