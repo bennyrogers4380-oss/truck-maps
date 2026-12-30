@@ -253,7 +253,7 @@ def load_osm(con, pbf: Path, source: dict, idx_path: Path, clearance_lines=None,
           .with_locations(f"sparse_file_array,{idx1}").with_filter(osmium.filter.EmptyTagFilter()))
     for o in fp:
         if o.is_node():
-            if any(parse_key(t.k) for t in o.tags) and in_bbox(o.location.lon, o.location.lat):
+            if any((k := parse_key(t.k)) and k.kind != "hgv_access" for t in o.tags) and in_bbox(o.location.lon, o.location.lat):
                 limit_nodes[o.id] = ({t.k: t.v for t in o.tags}, o.location.lon, o.location.lat)
             continue
         tags = {t.k: t.v for t in o.tags}
@@ -365,20 +365,20 @@ def load_osm(con, pbf: Path, source: dict, idx_path: Path, clearance_lines=None,
             geom = gpkg.line_blob(coords)
             for key, pv in limit_rows_from_tags(tagd):
                 rid = f"{sid}:{key.kind}:w{wid}:{key.variant or '-'}:{key.direction}" + \
-                      (f":{pv.part}" if key.conditional else "") + ("" if key.base == key.kind else f":{key.base}")
+                      (f":{pv.part}" if key.conditional else "") + ("" if key.base == key.kind or key.base == "hgv" else f":{key.base}")
                 conf = "low" if key.conditional else "medium"
                 rrows.append((rid, wid, ver, key.kind, key.axle_group, pv.value, pv.raw_unit, pv.raw_value,
                               key.raw_tag, key.variant, key.direction, pv.condition, sid, lic, ret, conf,
                               f"way/{wid}", geom))
                 stats[f"rows_{key.kind}"] += 1
-                if pv.value is None:
+                if pv.value is None and key.kind != "hgv_access":
                     stats[f"rows_{key.kind}_unknown"] += 1
             for nid in node_hits:
                 ntags, lon, lat = limit_nodes[nid]
-                for key, pv in limit_rows_from_tags(ntags):
+                for key, pv in limit_rows_from_tags(ntags, access=False):
                     rid = f"{sid}:{key.kind}:w{wid}:{key.variant or '-'}:{key.direction}" + \
                           (f":{pv.part}" if key.conditional else "") + \
-                          ("" if key.base == key.kind else f":{key.base}") + f":n{nid}"
+                          ("" if key.base == key.kind or key.base == "hgv" else f":{key.base}") + f":n{nid}"
                     conf = "low" if key.conditional else "medium"
                     rrows.append((rid, wid, ver, key.kind, key.axle_group, pv.value, pv.raw_unit, pv.raw_value,
                                   f"node/{nid}:{key.raw_tag}", key.variant, key.direction, pv.condition, sid, lic,

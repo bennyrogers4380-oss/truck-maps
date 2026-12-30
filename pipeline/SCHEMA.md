@@ -39,7 +39,7 @@ limits kept separate with units recorded; OSM maxwidth/maxlength imported for al
 | `id` | TEXT PK | `id` | stable: `<source_id>:<kind>:<osm_way_id or feature id>:<variant>:<direction>` |
 | `osm_way_id` | INTEGER NULL | `osmWayId` | the way the limit is ON (driving on it). NULL if not matched to OSM yet |
 | `osm_way_version` | INTEGER NULL | `osmWayVersion` | |
-| `kind` | TEXT | `kind` | `maxheight`, `maxweight` (gross), `maxaxleload` (single axle), `max_axle_group`, `maxwidth`, `maxlength`, `closure`, `network`. Gross, single axle and axle group are never merged (brief item 7). |
+| `kind` | TEXT | `kind` | `maxheight`, `maxweight` (gross), `maxaxleload` (single axle), `max_axle_group`, `maxwidth`, `maxlength`, `hgv_access` (OSM `hgv=*`, value null, raw text kept; EXPORT.md), `closure`, `network`. Gross, single axle and axle group are never merged (brief item 7). |
 | `axle_group` | TEXT NULL | (extra, needs engine type) | for `max_axle_group`: `single`, `tandem`, `tri`, `quad`; NULL otherwise |
 | `value` | REAL NULL | `value` | metres / tonnes after conversion. **NULL = UNKNOWN** (also for `default`, `none`, `inf`, unparseable). Never "no limit". |
 | `raw_unit` | TEXT NULL | (extra) | unit as written in the source (`m`, `ft-in`, `t`, `st`, `lbs`, `kg`, none); a value with no unit uses the tag's documented default (OSM: m / t) and records `raw_unit = NULL`. Unknown units give `value = NULL`. |
@@ -127,5 +127,4 @@ sources, build `restrictions-local.gpkg`, `COVERAGE.md`, `restrictions-public.gp
 `data/local/nhvr/*.gpkg` go into the local store only. Tests: `python -m pytest tests`.
 
 ## Open questions
-1. Engine needs `max_axle_group` in `RestrictionKind` and an `axleGroup` field (check-engine owner).
-2. Axle-group limits: OSM has no settled tag (`maxaxleload` is single axle); TMR/NHVR sources TBC in M1.
+1. Axle-group limits: OSM has no settled tag (`maxaxleload` is single axle); TMR/NHVR sources TBC in M1.
