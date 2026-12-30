@@ -39,7 +39,7 @@ row; the engine applies the lowest that applies.
 | `condition` | conditional rows | raw condition text; unparsed conditions are treated as applying |
 | `source` | yes | key into `sources` (provenance: licence, retrievedAt from there) |
 | `confidence` | yes | `high` / `medium` / `low` |
-| `matchMethod` | yes | `osm_native`, `crossing`, `structure_id`, `manual` (SCHEMA.md; never nearest-point snapping) |
+| `matchMethod` | yes | `osm_native`, `node_on_way` (an `hgv` tag on a node of the way), `crossing`, `structure_id`, `manual` (SCHEMA.md; never nearest-point snapping) |
 | `osmWayVersion` | OSM rows | way version the value was read from |
 
 `hgv_access` rows are OSM `hgv=*` truck access on the way: `value` is always `null` and `rawValue` is the exact tag
@@ -47,8 +47,9 @@ text, which the engine reads (`no` = no trucks, `yes` / `designated` = allowed, 
 `destination`, `permissive` or per-lane `yes|no|no` = UNKNOWN). `hgv:forward` / `hgv:backward` give `direction`.
 `hgv:conditional` is its own row per `VALUE @ (CONDITION)` part with `variant: "conditional"`, `condition` set,
 confidence `low` and `rawValue` = the full tag text (so it never reads as a plain `no` or `yes`: UNKNOWN).
-`hgv:lanes` has `variant: "lanes"`. Other `hgv:*` sub-keys are not imported, and neither are `hgv` tags on nodes
-(barriers): those are not spread onto every way through the node. SEQ 2026-12-29: 788 rows on 735 ways.
+`hgv:lanes` has `variant: "lanes"`. Other `hgv:*` sub-keys are not imported. An `hgv` tag on a node (a gate,
+bollard or other barrier) gives a row on every way that contains the node, `matchMethod: "node_on_way"`,
+`rawTag: "node/<id>:hgv"`, `direction: "both"` (a route through the node is then checked). SEQ 2026-12-29: 788 rows on 735 ways.
 
 Non-OSM clearances (TMR structure clearances, BCC, Queensland Rail) matched by `crossing` appear here on the
 **road driven under** the structure, with `kind: "maxheight"`.

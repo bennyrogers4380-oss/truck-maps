@@ -165,3 +165,10 @@ def test_g5n_barrier_with_no_structure_there_is_kept_as_unknown(tags):
     mine = rows_for(pu.derive([lone, ROAD_UNDER]), 900000302)
     assert mine, "a layer=1 barrier over a road with no mapped bridge must not vanish (the bridge may be unmapped)"
     assert any(r.get("unknown") or r.get("structure_way_id") == 900000321 for r in mine)
+
+
+def test_g5o_barrier_on_a_lower_layer_than_the_road_is_never_overhead():
+    # e.g. jersey barriers (layer=-1) lining a tunnel portal beside an untagged (layer 0) ramp: nothing above the road.
+    for tags in ({"barrier": "jersey_barrier", "layer": "-1"}, {"landuse": "residential", "layer": "-1"}):
+        low = raw(900000322, [34, 35], [(-0.001, 0.0), (0.001, 0.0)], **tags)
+        assert not rows_for(pu.derive([low, ROAD_UNDER]), 900000302), f"{tags} is below the road, not over it"
