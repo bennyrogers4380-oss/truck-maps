@@ -183,5 +183,77 @@ UX blockers, and the build/commit hash. Any R or V failure = **NO RELEASE**. Onl
 2. Wording "No known restriction found"; statuses as in `tests/safety/contract.ts`.
 3. TMR SPV restrictions never apply to ordinary trucks and are not shown for them in M1.
 4. Re-route: short banner + voice line; full R7 screen only before navigation starts.
-5. Still open: the rest of SPEC routing logic (item 4 on) from Ben; V-04/V-05/V-07 updated when it arrives.
+5. The rest of the brief arrived 2026-12-30: see section 7.
 6. Harness: Vitest (TS), pytest (Python pipeline), Playwright (UI).
+
+## 7. Ben's Required tests (full brief, 2026-12-30) mapped to this plan
+Status: **have** = spec exists and passes on main; **partial** = some cases; **gap** = needs a contract change and/or new tests (G-numbers below).
+
+| Brief Required test | Tests here | Status |
+|---|---|---|
+| Limit below, equal to and above vehicle value | R3-01, R3-02 (at limit, margin), R2-02 | have. Add "below" per kind (B-01) |
+| Over versus under the same bridge | V-04 (both directions of the rule) | partial: G5 (how passesUnder is derived) |
+| Missing, malformed and conflicting limits (stricter wins, flagged) | R1-01..04, lowest-variant-wins (engine) | partial: G2 (no conflict flag) |
+| Tonnes vs kilograms; metres vs feet | R3-04 | partial: add `14'`, `4.5m`, `13 ft 6 in`, `5000kg`, `5,000` (B-02) |
+| Axle group over limit while gross passes | R3-03 (maxaxleload only) | gap: G3 |
+| One-way and direction-specific restrictions | V-05 (direction-specific) | partial: G4 (one-way) |
+| Off-network B-double segment (incl. first/last km, item 6) | V-07 (placeholder) | gap: G6 |
+| Reroute after a missed turn (item 9: rerun all checks) | R7-03 (banner only) | gap: G7 |
+| Database or routing service unavailable | R4-01..03 (store) | partial: G8 (routing service) |
+| At least 10 real SEQ routes with map links | section 3, 40 candidates | gap: G9 |
+
+Other brief items that need tests (routing logic and App):
+| Brief item | Test | Status |
+|---|---|---|
+| 5 Reroute around violations; if no route, explain what blocked it | R3-05, R3-06 (A level) | waits for API |
+| 8 Per segment PASS/BLOCKED/UNKNOWN with reason and source | new S-01..03 | gap: G1 |
+| Done means: zero known violations in returned routes | route-set run: no returned route has a BLOCKED segment | waits for API |
+| Unknown bridges visible before and during navigation | R1-06 + E2E in driving view (simulated GPS) | waits for UI |
+| Confirm height and mass before each trip | E2E: Start is unavailable until the profile is confirmed for this trip | new UX-30 |
+| UNKNOWN and BLOCKED differ by icon and text | UX-05 | have (criteria) |
+| Wrong-limit reports go to a review queue, never change routing | E2E/API: a report doesn't change the next route's result | new UX-31 |
+| Location history off by default | E2E: fresh install stores no positions (localStorage/IndexedDB empty of tracks) | new UX-32 |
+| Active route and warnings kept if reception drops | R4-04 + E2E offline toggle mid-route | waits for UI |
+| Compare up to 3 routes by time, distance, unknown count | UX-20 | have (criteria) |
+
+### Gaps against the current contract (`tests/safety/contract.ts`, engine on main)
+- **G1 Per-segment result (item 8).** `RouteResult` has route-level `status` plus findings per restriction. Add
+  `segments: { edgeIndex, osmWayId, status: 'PASS'|'BLOCKED'|'UNKNOWN', reasons: string[], sources: Provenance[] }[]`.
+  There must be exactly one entry per input edge, in order. A check failure on a segment = UNKNOWN. PASS needs every
+  applicable kind checked against known data. Tests: S-01 one entry per edge; S-02 a route's status is derived from
+  its segments (any BLOCKED => BLOCKED; any UNKNOWN => at best UNKNOWN_ITEMS); S-03 every BLOCKED or UNKNOWN segment
+  has a reason and a source. "PASS" stays internal: the UI still says "No known restriction found" (R2).
+- **G2 Conflicting limits flagged.** The engine applies the lowest of several values but doesn't say so. Add
+  `conflict?: { values: number[]; sources: Provenance[] }` on the finding, and a message that names the stricter value
+  used. Test: OSM 4.6 vs TMR 4.4 on the same structure => 4.4 applied, finding flagged as a conflict, both sources listed.
+- **G3 Gross, single axle and axle group kept separate (item 7).** Today `maxaxleload` is compared with the heaviest
+  *group*, so single-axle and group limits are mixed (conservative, but item 7 says keep them separate).
+  - Vehicle: `axleGroups: { type: 'single'|'tandem'|'tri'|'quad'; axles: number; massT: number }[]` (masses as
+    entered; never defaulted, R1-07).
+  - Restriction kinds: `maxaxleload` (single axle) and a separate axle-group kind, e.g. `maxgroupload` with a group
+    type. Source tags/layers to be agreed with D&R.
+  - Tests: group over its limit while gross passes => BLOCKED naming the group. A single-axle limit is checked against
+    the heaviest single axle, not a group total. If the vehicle's axle data is missing, an axle limit gives UNKNOWN.
+- **G4 One-way.** There's no access/one-way kind. Either the engine gets `oneway` per edge (from OSM) and marks a
+  segment driven against it BLOCKED, or the API proves Valhalla respects it. QA wants the independent check (item 3).
+  Test: an edge with `forward:false` on a `oneway=yes` way => BLOCKED.
+- **G5 Over/under derived from way IDs, layers and direction, not nearest-point snapping (item 4).** `passesUnder` is
+  supplied from outside the engine. Its derivation (routing/pipeline) needs its own tests (pytest or Vitest, whichever
+  owns it). (a) A road crossing under a bridge (shared-node-free crossing, lower layer) gets the bridge in
+  `passesUnder`. (b) A parallel road within 5 m of a low structure that doesn't cross it does NOT. (c) A road joining
+  the bridge deck gets no `passesUnder`. (d) A crossing where `layer` is missing => UNKNOWN for height, not a guess.
+  Real cases come from the OU candidates in `tests/routes/candidates.md`.
+- **G6 Approved networks (item 6).** Network rows give UNKNOWN for now. Needed: Vehicle `restrictedAccess: boolean` +
+  `networks` (e.g. `b-double`), and a network table per class. Tests: a B-double segment off the B-double network =>
+  flagged per segment, including the first and last km (a fixture route whose first 600 m is off network). A general
+  access semi isn't flagged on the same roads. Network data missing => UNKNOWN, never assumed on-network. NHVR data
+  stays local (fixtures are synthetic).
+- **G7 Reroute reruns every check (item 9).** API/E2E: simulated GPS leaves the route. The new route's result has a
+  new check timestamp/ID, its segments are re-checked (a restriction added to the store between the two requests shows
+  up), and no cached verdict is reused.
+- **G8 Routing service unavailable.** API test: Valhalla down or timing out => clear "no route could be checked"
+  response, status UNVERIFIED, and never an unchecked route.
+- **G9 10+ real SEQ routes with map links for Ben.** `tests/routes/seq_routes.json` + a `MANUAL_CHECK.md` table: from/to,
+  vehicle, expected result, the structure(s) it exercises (OSM way link), and an openstreetmap.org directions link to
+  look at it (viewing only, not tile use in the app). They'll be built from the candidates once the routing API runs.
+  At least: 3 low clearance, 3 load-limited bridges, 2 over/under, 1 unknown-limit bridge, 1 long motorway baseline.
