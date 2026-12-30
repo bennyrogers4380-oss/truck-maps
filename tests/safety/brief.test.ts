@@ -214,21 +214,28 @@ d('G6 approved networks for restricted access vehicles (Routing logic 6)', () =>
     const res = await engine.checkRoute(edges, bd,
       async () => ({ restrictions: [...limits(ids), on(900000251)], loadedNetworks: ['b-double'] }));
     expect(res.segments.map(s => !!s.offNetwork)).toEqual([true, false, true]);
+    // Lead, 2026-12-30 (open question for Ben): off the approved network = BLOCKED.
     for (const s of res.segments.filter(s => s.offNetwork)) {
-      expect(s.status).not.toBe('PASS');
-      expect(s.reasons.join(' ')).toMatch(/network/i);
+      expect(s.status).toBe('BLOCKED');
+      expect(s.reasons.join(' ')).toMatch(/Off the approved b-double network: needs a permit or local approval/i);
     }
-    expect(res.status).not.toBe('NO_KNOWN_RESTRICTION');
+    expect(res.status).toBe('BLOCKED');
   });
   it('N-02 a general access semi is not network-flagged on the same roads', async () => {
     const res = await engine.checkRoute(edges, semi,
       async () => ({ restrictions: [...limits(ids), on(900000251)], loadedNetworks: ['b-double'] }));
     expect(res.segments.some(s => s.offNetwork)).toBe(false);
   });
-  it('N-03 network data not loaded for the class => UNKNOWN, never assumed on-network', async () => {
+  it('N-03 network data not loaded for the class => UNVERIFIED, never assumed on-network', async () => {
     const res = await engine.checkRoute(edges, bd, async () => ({ restrictions: [...limits(ids), on(900000251)], loadedNetworks: [] }));
     expect(res.segments.every(s => s.status !== 'PASS')).toBe(true);
-    expect(res.status).not.toBe('NO_KNOWN_RESTRICTION');
+    expect(res.status).toBe('UNVERIFIED');
+  });
+  it('N-04 restricted access vehicle with no network class => UNKNOWN segments, not clear', async () => {
+    const res = await engine.checkRoute(edges, { ...bd, networkClass: undefined },
+      async () => ({ restrictions: [...limits(ids), on(900000251)], loadedNetworks: ['b-double'] }));
+    expect(res.segments.every(s => s.status === 'UNKNOWN')).toBe(true);
+    expect(res.status).toBe('UNKNOWN_ITEMS');
   });
 });
 
