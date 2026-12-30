@@ -23,6 +23,16 @@ describe.skipIf(!BUILD)('production build', () => {
   const files = BUILD && existsSync(BUILD) ? walk(BUILD) : [];
   it('build dir exists and is not empty', () => expect(files.length).toBeGreaterThan(0));
 
+  it('N-07 no "approved/authorised route" claims in shipped text (NHVR: network copies are guidance only)', () => {
+    const CLAIM = /\b(approved|authori[sz]ed|permitted)\s+(route|trip|journey)\b|\broute\s+(is\s+)?(approved|authori[sz]ed|permitted)\b|\b(nhvr|council)[- ]approved\b/gi;
+    const hits: string[] = [];
+    for (const f of files.filter(f => TEXT.test(f) && !f.endsWith('.map'))) {
+      const s = readFileSync(f, 'utf8');
+      for (const m of s.matchAll(CLAIM)) hits.push(`${relative(BUILD, f)}: …${s.slice(Math.max(0, m.index! - 60), m.index! + 60).replace(/\s+/g, ' ')}…`);
+    }
+    expect(hits).toEqual([]);
+  });
+
   it('R6-01 no test fixtures in the build', () => {
     const hits = files.filter(f => /fixtures?[\\/]/i.test(relative(BUILD, f))
       || (TEXT.test(f) && /TEST FIXTURE|"fixture"\s*:\s*true/.test(readFileSync(f, 'utf8'))));

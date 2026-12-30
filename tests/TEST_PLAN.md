@@ -178,6 +178,26 @@ lead's board (`TASKS\Truck Maps.md`) as concrete fixes with a screenshot path.
 A pass/fail list goes on `TASKS\Truck QA and Safety.md`: every R*/V* test, the route set summary (pass/total per category),
 UX blockers, and the build/commit hash. Any R or V failure = **NO RELEASE**. Only Ben can overrule that.
 
+### 5.1 Gate for the first phone test build (Cloudflare, M2)
+Each line is PASS / FAIL / N/A with evidence (command output, screenshot path). "Block" lines = NO RELEASE if they fail.
+Commit, build hash and URL go at the top of the list on the board.
+1. Block: `npx vitest run tests/safety`: 0 fail. Skips allowed only for `production build` when `BUILD_DIR` is unset.
+2. Block: build scan on the deployed bundle (`BUILD_DIR=apps/web/dist npx vitest run tests/safety/build-scan.test.ts`):
+   R2-01 no safe/legal wording, N-07 no approved/authorised route wording, R6-01 no fixtures, R6-04 no NHVR data.
+3. Block: CI safety gate green on the release commit (skipped safety test = fail).
+4. Block: the prototype disclaimer and the R7 notice (signs and permits override the app) show before navigation starts.
+5. Block: Start is unavailable until height and mass are confirmed for this trip (UX-30). Empty fields show "not entered".
+6. Block: an UNKNOWN structure on the route shows as unknown (text + icon), never as clear, before and during navigation.
+7. Block: a BLOCKED route has no Start/override button. If no route is left, the app says what blocked it.
+8. Block: routing service or data down => "unverified" / "no route could be checked", never an unchecked route (R4, G8).
+9. Block: every restriction shown has source, date and confidence (R5-04) one tap away at most.
+10. Block: B-double/network wording: off-network is flagged; on-network says "guidance only", never "approved route".
+11. Block: no public OSM tile server in the deployed build (network tab on load, pan and zoom); map attribution is shown.
+12. Route set: the G9 routes run on this build; pass/total per category. Any returned route with a BLOCKED segment = FAIL.
+13. UX (phone 360x800 and 412x915 portrait, 915x412 landscape, night theme): UX-01, 02, 04, 05, 06 checked with screenshots
+    in `tests/ux/<build>/`. Block only if a safety message is hidden, cut off or unreadable; the rest go to the lead's board.
+14. Privacy: location history off by default (UX-32); nothing sent to third parties beyond the map/route hosts listed.
+
 ## 6. Decisions (Development Manager, 2026-12-30)
 1. At a posted limit (or within the user-set clearance margin, default 0) = not blocked, flagged "At the posted limit". No hidden margins.
 2. Wording "No known restriction found"; statuses as in `tests/safety/contract.ts`.
@@ -219,7 +239,7 @@ Other brief items that need tests (routing logic and App):
 ### Gaps against the current contract (`tests/safety/contract.ts`, engine on main)
 Specs written 2026-12-30 (contract v2, agreed with the lead): G1-G4, G6, G7 in `tests/safety/brief.test.ts`
 (S-, C-, A-, O-, N-, R- IDs), G5 engine side there (U-01/02) and the derivation in `tests/pipeline/test_passes_under.py`
-(pytest, skips until `pipeline/passes_under.py` exists). On main's engine: 22 fail until M2 (the gaps), the rest pass.
+(pytest, skips until `pipeline/passes_under.py` exists). On main's engine: 24 fail until M2 (the gaps, incl. N-05), the rest pass.
 G3 changed R3-03: `maxaxleload` is now the single-axle limit. G8 and G9 need the routing API (A/E level).
 - **G1 Per-segment result (item 8).** `RouteResult` has route-level `status` plus findings per restriction. Add
   `segments: { edgeIndex, osmWayId, status: 'PASS'|'BLOCKED'|'UNKNOWN', reasons: string[], sources: Provenance[] }[]`.
@@ -252,6 +272,10 @@ G3 changed R3-03: `maxaxleload` is now the single-axle limit. G8 and G9 need the
   flagged per segment, including the first and last km (a fixture route whose first 600 m is off network). A general
   access semi isn't flagged on the same roads. Network data missing => UNKNOWN, never assumed on-network. NHVR data
   stays local (fixtures are synthetic).
+  **Network data is guidance only (D&R, 2026-12-30: NHVR says downloaded network copies can't define authorised
+  routes).** The app must never say or imply a route is approved, authorised or permitted. N-05: a fully on-network
+  B-double route has no approval claim and says network data is guidance only. N-06: no approval claim in any network
+  scenario. N-07 (build scan): no "approved/authorised route" text anywhere in the shipped build.
 - **G7 Reroute reruns every check (item 9).** API/E2E: simulated GPS leaves the route. The new route's result has a
   new check timestamp/ID, its segments are re-checked (a restriction added to the store between the two requests shows
   up), and no cached verdict is reused.

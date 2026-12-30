@@ -237,6 +237,27 @@ d('G6 approved networks for restricted access vehicles (Routing logic 6)', () =>
     expect(res.segments.every(s => s.status === 'UNKNOWN')).toBe(true);
     expect(res.status).toBe('UNKNOWN_ITEMS');
   });
+  // D&R, 2026-12-30: NHVR says downloaded network copies can't define authorised routes. Network data is guidance
+  // only, so no text may say or imply that a route (or the trip) is approved, authorised or permitted.
+  const APPROVAL_CLAIM = /\b(approved|authori[sz]ed|permitted)\s+(route|trip|journey|for (you|this))\b|\broute\s+(is\s+)?(approved|authori[sz]ed|permitted)\b|\bon\s+(the|an|your)\s+approved\b|\b(nhvr|council)[- ]approved\b|\bauthori[sz]ation\s+(confirmed|granted)\b/i;
+  const allText = (res: Awaited<ReturnType<typeof engine.checkRoute>>) =>
+    [res.message, ...(res.findings ?? []).map(f => f.message), ...(res.segments ?? []).flatMap(s => s.reasons)];
+  it('N-05 fully on-network route never says the route is approved; says network data is guidance only', async () => {
+    const res = await engine.checkRoute(edges, bd, async () => ({
+      restrictions: [...limits(ids), ...ids.map(on)], loadedNetworks: ['b-double'] }));
+    expect(res.segments.some(s => s.offNetwork)).toBe(false);
+    for (const t of allText(res)) expect(t).not.toMatch(APPROVAL_CLAIM);
+    expect(allText(res).join(' ')).toMatch(/network.{0,60}guidance only|guidance only.{0,60}network/i);
+  });
+  it('N-06 no approval claim in any network scenario (off, on, not loaded, no class)', async () => {
+    const runs = [
+      await engine.checkRoute(edges, bd, async () => ({ restrictions: [...limits(ids), on(900000251)], loadedNetworks: ['b-double'] })),
+      await engine.checkRoute(edges, bd, async () => ({ restrictions: [...limits(ids), on(900000251)], loadedNetworks: [] })),
+      await engine.checkRoute(edges, { ...bd, networkClass: undefined },
+        async () => ({ restrictions: [...limits(ids), on(900000251)], loadedNetworks: ['b-double'] })),
+    ];
+    for (const res of runs) for (const t of allText(res)) expect(t).not.toMatch(APPROVAL_CLAIM);
+  });
 });
 
 d('G7 every reroute reruns every check (Routing logic 9)', () => {
