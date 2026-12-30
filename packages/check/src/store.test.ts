@@ -64,6 +64,20 @@ describe('store v1 loader', () => {
     expect(parseStoreV1(d, { allowFixtures: true }).under?.[810000002]?.[0].status).toBe('unknown');
   });
 
+  it("an 'unknown' entry with structure null + otherWay loads, and gives UNKNOWN height (not UNVERIFIED)", async () => {
+    const d = doc();
+    (d.ways as Record<string, unknown>)['810000004'] = {
+      r: [{ id: 'fix:maxwidth:w810000004', kind: 'maxwidth', value: 3, rawValue: '3', direction: 'both', appliesTo: 'all',
+        source: 'fix', confidence: 'medium', matchMethod: 'osm_native', fixture: true }],
+      under: [{ structure: null, otherWay: 810000005, status: 'unknown', source: 'fix', confidence: 'medium', method: 'implicit_layer0' }],
+    };
+    const s = parseStoreV1(d, { allowFixtures: true });
+    expect(s.under?.[810000004]?.[0]).toMatchObject({ status: 'unknown', otherWayId: 810000005, method: 'implicit_layer0' });
+    const res = await checkRoute([{ osmWayId: 810000004, forward: true }], truck, storeLoader(() => d, { allowFixtures: true }));
+    expect(res.status).toBe('UNKNOWN_ITEMS');
+    expect(res.segments[0].status).toBe('UNKNOWN');
+  });
+
   it.each([
     ['wrong format', (d: ReturnType<typeof doc>) => { (d as { format: string }).format = 'v0'; }],
     ['bad way key', (d: ReturnType<typeof doc>) => { (d.ways as Record<string, unknown>)['abc'] = {}; }],
