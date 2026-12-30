@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/local/
+*.osm.pbf
+valhalla_tiles/
+*.tar
+# NHVR and any source without a confirmed redistributable licence: never commit
+**/nhvr*/
+**/*nhvr*.gpkg
+.env
