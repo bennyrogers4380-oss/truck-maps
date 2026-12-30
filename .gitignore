@@ -8,3 +8,4 @@ valhalla_tiles/
 **/nhvr*/
 **/*nhvr*.gpkg
 .env
+vitest-results.json
