@@ -6,7 +6,7 @@ TEST TOOL, QA and Safety. Not production code; never shipped. Standard library o
 
 Start the service first (routing/README.md: truck_route.py --serve). Writes one candidates file per case and
 vehicle (`<id>.<vehicle>.json`, or `.error.json` when there is no route) plus `summary.json`, and prints the
-Valhalla-level result per case. The check-engine result comes from tests/safety/route-set.test.ts, run with
+Valhalla-level result per case. The check-engine result comes from tests/routes/route-set.test.ts, run with
 ROUTE_RUN_DIR set to the same folder.
 """
 import argparse

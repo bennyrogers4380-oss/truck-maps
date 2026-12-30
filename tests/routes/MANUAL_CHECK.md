@@ -9,7 +9,7 @@ road is how OSM says it is.
 1. Start the routing service (`routing/README.md`, `truck_route.py --serve --port 8002`; about 300 MB RAM).
 2. `routing\.venv\Scripts\python tests\routes\run_routes.py` (saves every response to
    `data\local\route-runs\<date>\`, local only).
-3. `ROUTE_RUN_DIR=data/local/route-runs/<date> npx vitest run tests/safety/route-set.test.ts`
+3. `ROUTE_RUN_DIR=data/local/route-runs/<date> npx vitest run --config tests/routes/vitest.config.ts`
    (check engine + the public store `data/local/store/public/restrictions-seq.v1.json`). The per-route statuses go
    to `check-report.txt` in the run folder.
 

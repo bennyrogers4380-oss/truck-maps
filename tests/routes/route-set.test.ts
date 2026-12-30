@@ -1,7 +1,7 @@
 // G9 route set: real SEQ routes from Valhalla, checked by the real check engine against the real store.
 // Inputs are local only (never in git): run tests/routes/run_routes.py first, then
-//   ROUTE_RUN_DIR=data/local/route-runs/<date> [STORE_FILE=data/local/store/public/restrictions-seq.v1.json] npx vitest run tests/safety/route-set.test.ts
-// Skipped when ROUTE_RUN_DIR is unset (like the build scan). Case meanings: tests/routes/seq_routes.json.
+//   ROUTE_RUN_DIR=data/local/route-runs/<date> [STORE_FILE=...] npx vitest run --config tests/routes/vitest.config.ts
+// Not in CI or the safety gate (needs local data); skipped when ROUTE_RUN_DIR is unset. Case meanings: tests/routes/seq_routes.json.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
