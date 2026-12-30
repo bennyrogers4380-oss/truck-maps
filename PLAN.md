@@ -32,7 +32,7 @@ Python pipeline: OSM + QSpatial + TMR (+ NHVR locally) -> restriction store + SE
 | Brief | Plan | Why |
 |---|---|---|
 | Valhalla in Docker | Valhalla from the `pyvalhalla` Windows wheel (3.9.3), no Docker | The laptop has no Docker or WSL; installing them needs admin rights and a reboot. The wheel already builds SEQ tiles in ~4 min (PR #4). Docker is still the right choice on a Linux server later. |
-| PostGIS | **Your call (open question 1).** Recommended: SpatiaLite (one SQLite file) for the prototype, same schema, PostGIS later. | No database server to install on Windows; one file is easy to rebuild and back up. Cost: weaker spatial tooling for big jobs. PostGIS needs a Windows install (EDB installer, admin rights). |
+| PostGIS | **Your call (open question 1).** Recommended: a GeoPackage (one SQLite file, drafted in `pipeline/SCHEMA.md`) for the prototype, same schema, PostGIS later. | No database server to install on Windows; one file is easy to rebuild and back up. Cost: weaker spatial tooling for big jobs. PostGIS needs a Windows install (EDB installer, admin rights). |
 | Python pipeline, TS API, React/MapLibre PWA | Kept | |
 | (none) | One check engine in TS, used by the API and the browser | The browser can re-check its saved route offline and mark it UNVERIFIED if data fails. |
 
@@ -109,7 +109,7 @@ Commit at each milestone; push and deploy only with your OK.
 - **QSpatial layers frozen since April 2024**: dates shown; NHVR preferred where they overlap (locally).
 
 ## Open questions for Ben
-1. Database: SpatiaLite file for the prototype (recommended) or PostGIS now?
+1. Database: one GeoPackage file for the prototype (recommended) or PostGIS now?
 2. Pushing: may we keep pushing code to the public GitHub repo (code and ODbL data only, never NHVR)?
 3. Hosting: deploy the test site to the game's Cloudflare account plus a tunnel to the laptop, when M3 is ready?
 4. QLDTraffic closures key: will you email for the free key (optional)?
