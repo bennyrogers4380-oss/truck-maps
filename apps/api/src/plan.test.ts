@@ -186,4 +186,15 @@ describe('Truck API planRoutes', () => {
     expect(set.routes.every((r) => r.check.status === 'BLOCKED')).toBe(true);
     expect(set.explanation).toMatch(/^Every route to this destination crosses .+ \(gross mass limit 3 t\)\. No route found within your vehicle's limits\.$/);
   });
+
+  it('G8: routing service returns no routes => error says no route could be found or checked', async () => {
+    const set = await planRoutes(REQ, { fetchCandidates: fetcher([[]]).f, load: loaderOf(store({})).load });
+    expect(set.routes).toEqual([]);
+    expect(set.error).toMatch(/^No route could be found or checked/);
+  });
+
+  it('G8: routing down => plain message first, technical detail after', async () => {
+    const set = await planRoutes(REQ, { fetchCandidates: async () => { throw new Error('connect ECONNREFUSED'); }, load: loaderOf(store({})).load });
+    expect(set.error).toMatch(/^No route could be checked: the routing service is not available\. Check signs\. \(Routing failed: connect ECONNREFUSED\)$/);
+  });
 });
