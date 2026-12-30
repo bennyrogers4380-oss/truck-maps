@@ -11,7 +11,8 @@ import type {
 //    is not trusted (UNKNOWN).
 // SPV rows (TMR special purpose vehicles) are never applied to or shown for ordinary trucks.
 // Over vs under (SPEC routing 4, only what SPEC says so far): mass applies when driving over a bridge,
-// height applies when driving under a structure.
+// height applies when driving under a structure. A way's own maxheight also applies to traffic on it (OSM
+// meaning; e.g. truss bridges), and a structure's mass limits never apply to the road beneath.
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -90,6 +91,29 @@ function appliesInDirection(r: Restriction, e: Edge): boolean {
   return true; // 'both', missing, or anything unrecognised: apply (never drop a limit on a guess)
 }
 
+const BASE_KINDS: ReadonlySet<string> = new Set(Object.keys(LABEL));
+
+/**
+ * Accept OSM-style compound keys from a store (e.g. "maxheight:physical", "maxheight:signed",
+ * "maxheight:forward", "maxweight:backward") as rows of the base kind, so every directional and variant value
+ * is applied and the lowest decides. A key we can't read stays as it is and is reported as UNKNOWN.
+ */
+function normalizeKind(r: Restriction): Restriction {
+  const k = String(r.kind);
+  if (BASE_KINDS.has(k) || !k.includes(':')) return r;
+  const [base, ...parts] = k.split(':');
+  if (!BASE_KINDS.has(base)) return r;
+  let direction = r.direction;
+  const variant: string[] = [];
+  for (const p of parts) {
+    if (p === 'forward' || p === 'backward') {
+      if (direction && direction !== 'both' && direction !== p) return r; // contradictory: leave unread (UNKNOWN)
+      direction = p;
+    } else variant.push(p);
+  }
+  return { ...r, kind: base as RestrictionKind, direction, variant: r.variant ?? (variant.join(':') || undefined) };
+}
+
 /** Evaluate one restriction row against the vehicle. */
 function evaluate(r: Restriction, v: Vehicle, marginM: number, wayId: number | undefined, edge: Edge,
   edgeIndex: number): Finding {
@@ -127,7 +151,9 @@ function evaluate(r: Restriction, v: Vehicle, marginM: number, wayId: number | u
   const L = milli(limit), V = milli(mine);
   const detail = `vehicle ${label} ${fmt(r.kind, mine)}, posted limit ${fmt(r.kind, limit)}`;
   if (V > L) {
-    return { ...base, provenance, limit, vehicleValue: mine, result: 'exceeded', message: `${WORDING.blocked}: ${detail}${at}` };
+    const note = r.kind === 'maxaxleload'
+      ? '. Conservative check: your heaviest axle group mass is compared with the posted axle limit' : '';
+    return { ...base, provenance, limit, vehicleValue: mine, result: 'exceeded', message: `${WORDING.blocked}: ${detail}${note}${at}` };
   }
   if (V === L) {
     return { ...base, provenance, limit, vehicleValue: mine, result: 'at_limit', message: `${WORDING.atLimit}: ${detail}${at}` };
@@ -161,8 +187,9 @@ function runChecks(edges: Edge[], rows: Restriction[], vehicle: Vehicle, marginM
   for (const r of rows) {
     if (!r || typeof r !== 'object') throw new Error('restriction store returned a malformed row');
     if (!finite(r.osmWayId)) continue;
+    const row = normalizeKind(r);
     const list = byWay.get(r.osmWayId);
-    if (list) list.push(r); else byWay.set(r.osmWayId, [r]);
+    if (list) list.push(row); else byWay.set(r.osmWayId, [row]);
   }
 
   const findings: Finding[] = [];
@@ -171,12 +198,12 @@ function runChecks(edges: Edge[], rows: Restriction[], vehicle: Vehicle, marginM
   edges.forEach((edge, i) => {
     if (!edge || !finite(edge.osmWayId)) throw new Error(`route edge ${i} has no OSM way ID`);
 
-    // 1. The way the vehicle drives on. On a bridge: mass, width, length, closures, networks; the bridge's own
-    //    maxheight is for the road passing under it (SPEC routing 4 as written so far). Elsewhere: every kind.
+    // 1. The way the vehicle drives on: every kind, in the matching direction. Every variant row
+    //    (maxheight:physical, :signed, ...) is applied, so the lowest value decides.
     const own = byWay.get(edge.osmWayId) ?? [];
     if (own.length) lookupHit = true;
-    const ownApplicable = own.filter(r => appliesToVehicle(r, vehicle) && appliesInDirection(r, edge)
-      && !(edge.isBridge && r.kind === 'maxheight'));
+    // A way's own maxheight limits traffic ON that way, bridges included (trusses, portals over the deck).
+    const ownApplicable = own.filter(r => appliesToVehicle(r, vehicle) && appliesInDirection(r, edge));
     for (const r of ownApplicable) findings.push(evaluate(r, vehicle, marginM, edge.osmWayId, edge, i));
 
     if (edge.isBridge && !ownApplicable.some(r => r.kind === 'maxweight')) {
@@ -184,13 +211,14 @@ function runChecks(edges: Edge[], rows: Restriction[], vehicle: Vehicle, marginM
         result: 'unknown', message: `${WORDING.unknown}: bridge with no mass limit data${where(edge.osmWayId, edge)}` });
     }
 
-    // 2. Structures the vehicle passes under: height only. The structure's own direction tags describe the
-    //    upper road, so they are not used to drop a clearance limit.
+    // 2. Structures the vehicle passes under: height only. Until SPEC routing 4 says how under-clearance is
+    //    stored, the structure's own maxheight rows (every direction and variant) are applied to the road below.
+    //    The lowest decides. This can only over-block.
     for (const sid of Array.isArray(edge.passesUnder) ? edge.passesUnder : []) {
       if (!finite(sid)) throw new Error(`route edge ${i} has a bad passesUnder way ID`);
       const above = byWay.get(sid) ?? [];
       if (above.length) lookupHit = true;
-      const heights = above.filter(r => r.kind === 'maxheight' && appliesToVehicle(r, vehicle));
+      const heights = above.filter(r => String(r.kind).startsWith('maxheight') && appliesToVehicle(r, vehicle));
       for (const r of heights) findings.push(evaluate(r, vehicle, marginM, sid, edge, i));
       if (heights.length === 0) {
         findings.push({ restrictionId: null, osmWayId: sid, kind: 'maxheight', limit: null, edgeIndex: i,

@@ -114,4 +114,45 @@ describe('checkRoute', () => {
     expect(res.status).toBe('UNKNOWN_ITEMS');
     expect(res.findings).toEqual([expect.objectContaining({ osmWayId: 800000018, result: 'unknown', kind: 'maxheight' })]);
   });
+  it("a bridge's own maxheight applies to traffic on the bridge (e.g. truss portals)", async () => {
+    const res = await checkRoute([road(800000020, { isBridge: true })], truck, ok([
+      r({ osmWayId: 800000020, kind: 'maxheight', value: 4.2 }), r({ osmWayId: 800000020, kind: 'maxweight', value: 40 })]));
+    expect(res.status).toBe('BLOCKED');
+    expect(res.findings.find(f => f.result === 'exceeded')?.kind).toBe('maxheight');
+  });
+
+  it('every height variant is applied; the lowest decides', async () => {
+    const rows = [r({ osmWayId: 800000021, kind: 'maxheight', value: 4.6, variant: 'signed' }),
+      r({ osmWayId: 800000021, kind: 'maxheight', value: 4.25, variant: 'physical' })];
+    expect((await checkRoute([road(800000021)], truck, ok(rows))).status).toBe('BLOCKED');
+  });
+
+  it('compound OSM keys are read as their base kind (maxheight:physical, maxheight:forward)', async () => {
+    const phys = ok([r({ osmWayId: 800000022, kind: 'maxheight:physical' as never, value: 4.0 })]);
+    expect((await checkRoute([road(800000022)], truck, phys)).status).toBe('BLOCKED');
+    const fwd = ok([r({ osmWayId: 800000023, kind: 'maxheight:forward' as never, value: 4.0 }),
+      r({ osmWayId: 800000023, kind: 'maxwidth', value: 3 })]);
+    expect((await checkRoute([road(800000023)], truck, fwd)).status).toBe('BLOCKED');
+    expect((await checkRoute([road(800000023, { forward: false })], truck, fwd)).status).toBe('NO_KNOWN_RESTRICTION');
+  });
+
+  it('an unreadable compound key is UNKNOWN, never dropped', async () => {
+    const res = await checkRoute([road(800000024)], truck,
+      ok([r({ osmWayId: 800000024, kind: 'maxheight:forward:backward' as never, value: 9 })]));
+    expect(res.status).toBe('UNKNOWN_ITEMS');
+  });
+
+  it('a structure overhead: all its directional and variant heights apply to the road below, lowest decides', async () => {
+    const res = await checkRoute([road(800000025, { passesUnder: [800000026] })], truck, ok([
+      r({ osmWayId: 800000026, kind: 'maxheight', value: 5.0 }),
+      r({ osmWayId: 800000026, kind: 'maxheight', value: 4.1, direction: 'backward' }),
+      r({ osmWayId: 800000026, kind: 'maxheight:physical' as never, value: 4.8 })]));
+    expect(res.status).toBe('BLOCKED');
+  });
+
+  it('an axle load block says it is a conservative check', async () => {
+    const res = await checkRoute([road(800000027)], truck, ok([r({ osmWayId: 800000027, kind: 'maxaxleload', value: 9 })]));
+    expect(res.status).toBe('BLOCKED');
+    expect(res.findings[0].message).toContain('Conservative check');
+  });
 });

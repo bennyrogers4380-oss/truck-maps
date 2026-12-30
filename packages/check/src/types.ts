@@ -34,6 +34,9 @@ export interface Restriction {
   appliesTo?: 'all' | 'special_purpose_vehicles';
   /** Relative to the OSM way's drawing direction. */
   direction?: 'both' | 'forward' | 'backward';
+  /** Tag variant, e.g. "physical" or "signed" for maxheight:physical / maxheight:signed. Every variant is
+   *  applied; the lowest value decides. */
+  variant?: string;
   provenance: Provenance;
   fixture?: true;
 }
