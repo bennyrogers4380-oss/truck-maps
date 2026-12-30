@@ -132,6 +132,8 @@ async function checkOne(cand: CandidateRouteV1, vehicle: Vehicle, load: StoreLoa
   } catch (e) {
     check = unverifiedResult(`check failed: ${e instanceof Error ? e.message : String(e)}`);
   }
+  if (check.status === 'UNVERIFIED' && /no restriction data found anywhere on this route/.test(check.message))
+    check = { ...check, message: NO_DATA_MESSAGE };
   return { cand, points, check, round };
 }
 
@@ -169,6 +171,32 @@ function toApiRoute(c: Checked, n: number): ApiRoute {
     geometry: c.points.map(([lat, lon]) => [lon, lat]), check: c.check, findingLocations: locs, round: c.round,
   };
 }
+
+/** Words for a limit, e.g. "gross mass limit 12 t". */
+const KIND_WORDS: Record<string, [string, string]> = {
+  maxheight: ['height limit', 'm'], maxwidth: ['width limit', 'm'], maxlength: ['length limit', 'm'],
+  maxweight: ['gross mass limit', 't'], maxaxleload: ['axle mass limit', 't'], max_axle_group: ['axle group mass limit', 't'],
+  closure: ['road closed', ''], hgv_access: ['no trucks', ''],
+};
+
+/** A blocking item (same OSM way) on EVERY route, as "<road> (<limit>)" (brief routing item 5), or null. */
+function commonBlock(all: Checked[]): string | null {
+  const per = all.map((c) => new Map(c.check.findings.filter((f) => f.result === 'exceeded' && typeof f.osmWayId === 'number')
+    .map((f) => [f.osmWayId as number, { f, c }])));
+  const first = per[0];
+  for (const [way, { f, c }] of first) {
+    if (!per.every((m) => m.has(way))) continue;
+    const e = f.edgeIndex !== undefined ? c.cand.edges[f.edgeIndex] : undefined;
+    const road = e?.names?.find((n) => /[a-z]/.test(n)) ?? e?.names?.[0] ?? `OSM way ${way}`;
+    const [words, unit] = KIND_WORDS[f.kind ?? ''] ?? ['a known limit', ''];
+    const lim = (f as { limit?: number | null }).limit;
+    return `${road} (${words}${typeof lim === 'number' ? ` ${lim} ${unit}`.trimEnd() : ''})`;
+  }
+  return null;
+}
+
+/** QA G9: a route with no store rows at all says so plainly (still UNVERIFIED). */
+export const NO_DATA_MESSAGE = 'No restriction data along this route: the checks could not confirm anything. Check signs.';
 
 export interface PlanDeps { fetchCandidates: FetchCandidates; load: StoreLoader; now?: () => Date }
 
@@ -214,6 +242,12 @@ export async function planRoutes(req: RouteRequest, deps: PlanDeps): Promise<Api
 
   const rerouted = set.rounds.length > 1;
   if (all.length > 0 && all.every((c) => c.check.status === 'BLOCKED')) {
+    const common = commonBlock(all);
+    if (common) {
+      set.explanation = `Every route to this destination crosses ${common}. No route found within your vehicle's limits.`
+        + (set.rounds.at(-1)?.error ? ' Rerouting stopped: the start or destination may be on a blocked road.' : '');
+      return set;
+    }
     const reasons = [...new Set(all.flatMap((c) => c.check.findings.filter((f) => f.result === 'exceeded').map((f) => f.message)))];
     set.explanation = `No route found without exceeding a known limit${rerouted ? ` after ${set.rounds.length - 1} reroute round(s)` : ''}. `
       + `Blocked by: ${reasons.slice(0, 5).join('; ') || 'a known limit'}${reasons.length > 5 ? ` and ${reasons.length - 5} more` : ''}.`

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { storeLoader } from '@truck-maps/check';
-import { planRoutes, MAX_REROUTE_ROUNDS, type CandidatesV1, type CandidateQuery } from './plan';
+import { planRoutes, MAX_REROUTE_ROUNDS, NO_DATA_MESSAGE, type CandidatesV1, type CandidateQuery } from './plan';
 import { InputError, parseRequest } from './vehicle';
 import { decodePolyline6 } from './polyline';
 
@@ -105,7 +105,7 @@ describe('Truck API planRoutes', () => {
     expect(queries.length).toBeLessThanOrEqual(MAX_REROUTE_ROUNDS + 1);
     expect(set.routes.every((r) => r.check.status === 'BLOCKED')).toBe(true);
     expect(set.routes.every((r) => !r.check.actions.includes('start'))).toBe(true);
-    expect(set.explanation).toMatch(/No route found without exceeding a known limit/);
+    expect(set.explanation).toMatch(/Every route to this destination crosses|No route found without exceeding a known limit/);
   });
 
   it('never more than 1 + MAX_REROUTE_ROUNDS routing requests', async () => {
@@ -173,5 +173,17 @@ describe('Truck API planRoutes', () => {
     const longer = structuredClone(R0); longer.length_km += 1;
     for (const r of [swapped, longer])
       expect((await planRoutes(REQ, { fetchCandidates: fetcher([[r]]).f, load: st })).routes[0].check.status).toBe('UNVERIFIED');
+  });
+
+  it('no store rows anywhere on the route => UNVERIFIED with the plain no-data message (QA G9)', async () => {
+    const set = await planRoutes(REQ, { fetchCandidates: fetcher([[R0]]).f, load: loaderOf(store({})).load });
+    expect(set.routes[0].check.status).toBe('UNVERIFIED');
+    expect(set.routes[0].check.message).toBe(NO_DATA_MESSAGE);
+  });
+
+  it('every route blocked by the same road => names the road and the limit (brief routing 5)', async () => {
+    const set = await planRoutes(REQ, { fetchCandidates: fetcher([[R0, R1]]).f, load: loaderOf(store({ [BOTH]: [{ kind: 'maxweight', value: 3 }] })).load });
+    expect(set.routes.every((r) => r.check.status === 'BLOCKED')).toBe(true);
+    expect(set.explanation).toMatch(/^Every route to this destination crosses .+ \(gross mass limit 3 t\)\. No route found within your vehicle's limits\.$/);
   });
 });
