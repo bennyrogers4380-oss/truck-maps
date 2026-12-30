@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check-and-safety:
+    name: Check engine + safety specs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck (packages/check + tests/safety)
+        run: npm run typecheck
+      - name: Build the web app for the build scan (only once apps/web exists)
+        if: hashFiles('apps/web/package.json') != ''
+        run: |
+          cd apps/web
+          npm install --no-audit --no-fund
+          npm run build
+          echo "BUILD_DIR=apps/web/dist" >> "$GITHUB_ENV"
+      - name: Unit tests + safety specs
+        run: npx vitest run --reporter=default --reporter=json --outputFile=vitest-results.json
+      - name: Safety gate (skipped safety test = FAIL)
+        if: always()
+        run: node scripts/safety-gate.mjs vitest-results.json

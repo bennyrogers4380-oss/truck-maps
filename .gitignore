@@ -8,6 +8,7 @@ valhalla_tiles/
 **/nhvr*/
 **/*nhvr*.gpkg
 .env
+vitest-results.json
 .venv/
 __pycache__/
 *.osm.pbf.tmp
