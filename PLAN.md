@@ -112,4 +112,6 @@ Commit at each milestone; push and deploy only with your OK.
 1. Database: one GeoPackage file for the prototype (recommended) or PostGIS now?
 2. Pushing: may we keep pushing code to the public GitHub repo (code and ODbL data only, never NHVR)?
 3. Hosting: deploy the test site to the game's Cloudflare account plus a tunnel to the laptop, when M3 is ready?
-4. QLDTraffic closures key: will you email for the free key (optional)?
+4. B-doubles (later): a segment off the approved network is BLOCKED for now (first and last km too), so a
+   depot off the network gets no route without a permit. OK, or should it be shown as a warning instead?
+5. QLDTraffic closures key: will you email for the free key (optional)?
