@@ -3,14 +3,17 @@
   "private": true,
   "description": "Truck Maps (prototype, not certified for real loads)",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "test": "vitest run",
     "test:check": "vitest run packages/check",
     "test:safety": "vitest run tests/safety",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "gate": "node scripts/safety-gate.mjs"
+    "gate": "node scripts/safety-gate.mjs",
+    "build:web": "npm run build -w @truck-maps/web",
+    "dev:web": "npm run dev -w @truck-maps/web"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
