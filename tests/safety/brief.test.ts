@@ -105,13 +105,31 @@ d('G3 gross, single axle and axle group kept separate (Routing logic 7)', () => 
     expect(f?.kind).toBe('max_axle_group');
     expect(f?.message).toMatch(/tri/i);
   });
-  it('A-02 single-axle limit is compared with single axles, not a group total', async () => {
-    // Rigid: steer single 6 t, rear tandem 16 t. A 9 t single-axle limit is not exceeded by a 16 t tandem.
+  // Rigid: steer single 6 t, rear tandem 16 t. Only group masses are entered, so how a group's mass splits over its
+  // axles is not known (R1: never infer). QA review of PR #7, 2026-12-30: an even split is a lower bound only.
+  it('A-02 single-axle limit is not compared with a group total; an unknown split within a group => UNKNOWN', async () => {
+    // 9 t limit: steer 6 t is within; tandem 16 t, shared evenly 8 t, but one axle could carry more than 9 t.
     const res = await engine.checkRoute([bridge(900000221)], rigid, ok([
       r({ osmWayId: 900000221, kind: 'maxweight', value: 40 }),
       r({ osmWayId: 900000221, kind: 'maxaxleload', value: 9 }),
     ]));
+    expect(res.status).not.toBe('BLOCKED');           // 16 t tandem total is not compared with the 9 t limit
+    expect(res.segments[0].status).toBe('UNKNOWN');   // but it is not shown as clear either
+    expect(res.status).toBe('UNKNOWN_ITEMS');
+  });
+  it('A-02b every axle certainly within (group total at or under the single-axle limit) => no known restriction', async () => {
+    const res = await engine.checkRoute([bridge(900000226)], rigid, ok([
+      r({ osmWayId: 900000226, kind: 'maxweight', value: 40 }),
+      r({ osmWayId: 900000226, kind: 'maxaxleload', value: 17 }),
+    ]));
     expect(res.status).toBe('NO_KNOWN_RESTRICTION');
+  });
+  it('A-02c even share over the single-axle limit => BLOCKED (some axle is certainly over)', async () => {
+    const res = await engine.checkRoute([bridge(900000227)], rigid, ok([
+      r({ osmWayId: 900000227, kind: 'maxweight', value: 40 }),
+      r({ osmWayId: 900000227, kind: 'maxaxleload', value: 7.5 }),
+    ]));
+    expect(res.status).toBe('BLOCKED');
   });
   it('A-03 group limit only applies to groups of its type', async () => {
     const res = await engine.checkRoute([bridge(900000222)], rigid, ok([
@@ -194,10 +212,21 @@ d('G5 over/under: engine side (derivation itself: tests/pipeline/test_passes_und
   });
   it('U-02 a bridge\'s mass limit never applies to the road beneath it', async () => {
     const res = await engine.checkRoute([under(900000241, 900000242)], semi, ok([
+      r({ osmWayId: 900000241, kind: 'maxheight', value: 5 }),   // the clearance, tagged on the road below (EXPORT.md)
       r({ osmWayId: 900000242, kind: 'maxweight', value: 5 }),
       r({ osmWayId: 900000242, kind: 'maxheight', value: 6 }),
     ]));
     expect(res.status).toBe('NO_KNOWN_RESTRICTION');
+  });
+  it('U-03 a structure\'s own maxheight (traffic ON it) never settles the clearance below => UNKNOWN', async () => {
+    // e.g. a truss bridge: 6 m portal over its deck says nothing about the opening underneath (EXPORT.md: the
+    // structure's maxheight limits traffic ON it; it may be applied below only as an extra, stricter limit).
+    const res = await engine.checkRoute([under(900000243, 900000244)], rigid, ok([
+      r({ osmWayId: 900000243, kind: 'maxweight', value: 40 }),
+      r({ osmWayId: 900000244, kind: 'maxheight', value: 6 }),
+    ]));
+    expect(res.segments[0].status).toBe('UNKNOWN');
+    expect(res.status).toBe('UNKNOWN_ITEMS');
   });
 });
 
