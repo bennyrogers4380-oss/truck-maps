@@ -14,7 +14,7 @@ store (SPEC routing logic item 3, safety rule 4).
 | `verification` | string | always `"UNVERIFIED"` here; only the check engine may change a route's status |
 | `notice` | string | the candidate-only warning, for logs |
 | `engine` | object | `name` (`valhalla`), `version`, `costing` (`truck`), `costing_options` actually sent, `tiles` (lines of `BUILD_INFO.txt`: build time, extract name and size, OSM data timestamp, SEQ box) or `null` |
-| `request` | object | echo: `from` `[lat, lon]`, `to`, `vehicle`, `alternates` |
+| `request` | object | echo: `from` `[lat, lon]`, `to`, `vehicle`, `alternates`, `exclude_locations` (reroute points, `[lat, lon]`) |
 | `generated_at`, `elapsed_s` | string, number | when and how long |
 | `routes` | array | route 0 is Valhalla's best, then up to 3 alternates |
 

@@ -13,7 +13,8 @@ Local HTTP service (127.0.0.1 only; one request at a time):
   POST /route   JSON body: {"from": [lat, lon], "to": [lat, lon], "alternates": 2,
                             "vehicle": {"height_m": 4.3, "width_m": 2.5, "length_m": 19,
                                         "gross_mass_t": 42.5, "axle_load_t": 9, "axle_count": 6,
-                                        "hazmat": false}}
+                                        "hazmat": false},
+                 "exclude_locations": [[lat, lon], ...]}   (optional, reroute rounds; max 50)
   GET  /health
 
 Output format: see EDGES.md.
@@ -162,6 +163,13 @@ class Router:
         n_alt = req.get("alternates", 2)
         if isinstance(n_alt, bool) or not isinstance(n_alt, int) or not 0 <= n_alt <= 3:
             raise InputError("alternates must be an integer 0..3")
+        # Reroute support: points on edges to avoid (the API sends the midpoint of each BLOCKED edge). Valhalla
+        # snaps each point to the nearest edges and leaves them out. This only shapes the candidates; every
+        # candidate is still checked by the check engine.
+        excl = req.get("exclude_locations") or []
+        if not isinstance(excl, list) or len(excl) > 50:
+            raise InputError("exclude_locations must be a list of at most 50 [lat, lon] points")
+        excl = [point(p, "exclude_locations[]") for p in excl]
 
         route_req = {
             "locations": [dict(a, type="break"), dict(b, type="break")],
@@ -171,6 +179,8 @@ class Router:
             "units": "kilometers",
             "directions_type": "none",
         }
+        if excl:
+            route_req["exclude_locations"] = excl
         t0 = time.time()
         resp = self.actor.route(route_req)
         trips = [resp["trip"]] + [alt["trip"] for alt in resp.get("alternates", [])]
@@ -213,7 +223,8 @@ class Router:
                        "tiles": BUILD_INFO.read_text(encoding="utf-8").strip().splitlines()
                        if BUILD_INFO.exists() else None},
             "request": {"from": [a["lat"], a["lon"]], "to": [b["lat"], b["lon"]],
-                        "vehicle": req["vehicle"], "alternates": n_alt},
+                        "vehicle": req["vehicle"], "alternates": n_alt,
+                        "exclude_locations": [[p["lat"], p["lon"]] for p in excl]},
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "elapsed_s": round(time.time() - t0, 3),
             "routes": routes,

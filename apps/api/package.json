@@ -1,0 +1,19 @@
+{
+  "name": "@truck-maps/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Truck API: Valhalla candidate routes, each checked by @truck-maps/check (prototype, not certified for real loads)",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@truck-maps/check": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3"
+  }
+}
