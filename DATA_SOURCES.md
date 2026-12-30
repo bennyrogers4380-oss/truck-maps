@@ -93,6 +93,16 @@ search, data.infrastructure.gov.au listing).
 - **What we may commit:** nothing from NHVR. Keep files in `truck-maps\data\local\nhvr\` (gitignored:
   `data/local/`, `**/nhvr*/`, `**/*nhvr*.gpkg`). Do not build it into anything hosted on GitHub Pages until Ben
   confirms permission. Code that reads a user-supplied NHVR file is fine to commit.
+- **Licence conflict (found 2026-12-30, UNRESOLVED):** the downloaded files (QLD wkids 13240101-106; NSW, VIC, SA,
+  ACT, 262 files, listed in `data\local\nhvr\DOWNLOADS.md`) carry server metadata saying ODbL, and Mapbox
+  (mapbox.com/about/maps) credits "NHVR way2go open data ... Available under ODbL 1.0". The NNM Terms of Use
+  (copy: `data\local\nhvr\TERMS-2026-12-30.txt`) forbid derivative works and publishing. The files' internal
+  GeoPackage tables hold no licence record (`gpkg_metadata` absent). We can't tell which governs: a metadata
+  tag may only reflect the OSM-derived base, and an ODbL claim on the file doesn't override terms Ben accepted.
+  **Treatment until NHVR clarifies in writing: Terms of Use govern; local only; never in the public build;
+  networks are guidance only** (the map says downloaded copies can't define authorised routes).
+- **Coverage:** WA, TAS and NT aren't on the NNM (own maps, e.g. Main Roads WA RAV: separate licence checks
+  needed). NSW GHMS (4946) has no download.
 
 ## 3. Queensland Spatial Catalogue (QSpatial) / data.qld.gov.au: TMR heavy vehicle routes and restrictions
 
