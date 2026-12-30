@@ -253,7 +253,7 @@ def load_osm(con, pbf: Path, source: dict, idx_path: Path, clearance_lines=None,
           .with_locations(f"sparse_file_array,{idx1}").with_filter(osmium.filter.EmptyTagFilter()))
     for o in fp:
         if o.is_node():
-            if any((k := parse_key(t.k)) and k.kind != "hgv_access" for t in o.tags) and in_bbox(o.location.lon, o.location.lat):
+            if any(parse_key(t.k) for t in o.tags) and in_bbox(o.location.lon, o.location.lat):
                 limit_nodes[o.id] = ({t.k: t.v for t in o.tags}, o.location.lon, o.location.lat)
             continue
         tags = {t.k: t.v for t in o.tags}
@@ -357,7 +357,7 @@ def load_osm(con, pbf: Path, source: dict, idx_path: Path, clearance_lines=None,
             con.executemany("INSERT INTO restrictions (id, osm_way_id, osm_way_version, kind, axle_group, value, "
                             "raw_unit, raw_value, raw_tag, variant, direction, applies_to, condition, source_id, "
                             "licence, retrieved_at, confidence, match_method, source_feature_id, fixture, geom) "
-                            "VALUES (?,?,?,?,?,?,?,?,?,?,?,'all',?,?,?,?,?,'osm_native',?,0,?)", rrows)
+                            "VALUES (?,?,?,?,?,?,?,?,?,?,?,'all',?,?,?,?,?,?,?,0,?)", rrows)
             rrows.clear()
         if wrows:
             con.executemany("INSERT OR REPLACE INTO osm_ways VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", wrows)
@@ -388,21 +388,26 @@ def load_osm(con, pbf: Path, source: dict, idx_path: Path, clearance_lines=None,
                 conf = "low" if key.conditional else "medium"
                 rrows.append((rid, wid, ver, key.kind, key.axle_group, pv.value, pv.raw_unit, pv.raw_value,
                               key.raw_tag, key.variant, key.direction, pv.condition, sid, lic, ret, conf,
-                              f"way/{wid}", geom))
+                              "osm_native", f"way/{wid}", geom))
                 stats[f"rows_{key.kind}"] += 1
                 if pv.value is None and key.kind != "hgv_access":
                     stats[f"rows_{key.kind}_unknown"] += 1
             for nid in node_hits:
                 ntags, lon, lat = limit_nodes[nid]
-                for key, pv in limit_rows_from_tags(ntags, access=False):
-                    rid = f"{sid}:{key.kind}:w{wid}:{key.variant or '-'}:{key.direction}" + \
+                for key, pv in limit_rows_from_tags(ntags):
+                    # hgv=* on a node (a gate, bollard, ...): attached to every way through that node, so a route
+                    # through it is checked; direction is not read on a node (always both)
+                    access = key.kind == "hgv_access"
+                    direction = "both" if access else key.direction
+                    rid = f"{sid}:{key.kind}:w{wid}:{key.variant or '-'}:{direction}" + \
                           (f":{pv.part}" if key.conditional else "") + \
                           ("" if key.base == key.kind or key.base == "hgv" else f":{key.base}") + f":n{nid}"
                     conf = "low" if key.conditional else "medium"
                     rrows.append((rid, wid, ver, key.kind, key.axle_group, pv.value, pv.raw_unit, pv.raw_value,
-                                  f"node/{nid}:{key.raw_tag}", key.variant, key.direction, pv.condition, sid, lic,
-                                  ret, conf, f"node/{nid}", gpkg.point_blob(lon, lat)))
-                    stats["rows_from_nodes"] += 1
+                                  f"node/{nid}:{key.raw_tag}", key.variant, direction, pv.condition, sid, lic,
+                                  ret, conf, "node_on_way" if access else "osm_native", f"node/{nid}",
+                                  gpkg.point_blob(lon, lat)))
+                    stats["rows_from_nodes_hgv_access" if access else "rows_from_nodes"] += 1
             keep_ways.add(wid)
         if usable:
             stats["truck_usable_ways"] += 1
