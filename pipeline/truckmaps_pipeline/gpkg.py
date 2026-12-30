@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS restrictions (
 CREATE INDEX IF NOT EXISTS restrictions_way ON restrictions(osm_way_id);
 CREATE TABLE IF NOT EXISTS passes_under (
   fid INTEGER PRIMARY KEY AUTOINCREMENT, road_way_id INTEGER NOT NULL, structure_way_id INTEGER,
-  structure_ref TEXT, method TEXT NOT NULL, status TEXT NOT NULL, reason TEXT,
+  structure_ref TEXT, other_way_id INTEGER, method TEXT NOT NULL, status TEXT NOT NULL, reason TEXT,
   source_id TEXT NOT NULL REFERENCES sources(source_id), licence TEXT NOT NULL, retrieved_at TEXT NOT NULL,
   confidence TEXT NOT NULL, fixture INTEGER NOT NULL DEFAULT 0, geom BLOB
 );
@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS networks (
   fid INTEGER PRIMARY KEY AUTOINCREMENT, osm_way_id INTEGER, network_id TEXT, network_name TEXT,
   vehicle_class TEXT, source_feature_id TEXT, source_id TEXT NOT NULL REFERENCES sources(source_id),
   licence TEXT NOT NULL, retrieved_at TEXT NOT NULL, confidence TEXT NOT NULL, match_method TEXT,
-  fixture INTEGER NOT NULL DEFAULT 0, geom BLOB
+  access_code TEXT, description TEXT, fixture INTEGER NOT NULL DEFAULT 0, geom BLOB
 );
 CREATE TABLE IF NOT EXISTS osm_ways (
   osm_way_id INTEGER PRIMARY KEY, osm_version INTEGER, highway TEXT, railway TEXT, bridge TEXT, tunnel TEXT,

@@ -1,4 +1,4 @@
-# Restriction store schema (DRAFT v1, 2026-12-30, Data and Research Manager)
+# Restriction store schema (v1, 2026-12-30, Data and Research Manager; implemented in M1)
 
 Status: draft for agreement before parallel work (M0). Matches `packages/check/src/types.ts` (check engine,
 `Restriction` / `Provenance`) and `routing/EDGES.md` (`truck-maps.candidates.v1`). v1 follows Ben's full brief
@@ -67,7 +67,8 @@ ways, `:signed` 39 in SEQ); a way's own `maxheight` limits traffic on it, bridge
 | `road_way_id` | INTEGER | the way driven on (`EDGES.md` `way_id`) |
 | `structure_way_id` | INTEGER NULL | OSM bridge/rail way above it |
 | `structure_ref` | TEXT NULL | non-OSM structure id (e.g. TMR structure, QR bridge) |
-| `method` | TEXT | `osm_layer_crossing`: the two ways' geometries cross without a shared node, the structure has `bridge=*` and both ways have a `layer` tag with the structure's higher. Any doubt (no layer tag, equal layers, shared node, tunnel/bridge both sides) gives `status = unknown`, never a guess about which is on top. `manual`: reviewed. |
+| `method` | TEXT | `osm_layer_crossing` (both ways' layers tagged) or `implicit_layer0` (an untagged plain way read as OSM's default layer 0, lead decision 2026-12-30), `manual` (reviewed). Rules in `pipeline/truckmaps_pipeline/passes_under.py` (QA contract `derive()`, tests g5a-g5l): exact geometric crossing without a common vertex; shared node, equal layers, or an untagged bridge / tunnel / covered way / `*_link` ramp gives `unknown`. Structures are any way (roads, railways of any status, footways, cycleways, `man_made=bridge`, anything with `bridge` or `layer`). |
+| `other_way_id` | INTEGER NULL | the way crossed (for `unknown` rows, where `structure_way_id` is NULL) |
 | `status` | TEXT | `under` (road passes under the structure) or `unknown` (a crossing exists but over/under could not be established: the engine treats it as an UNKNOWN height on the road) |
 | `source_id`, `licence`, `retrieved_at`, `confidence` | | as above |
 
@@ -96,6 +97,34 @@ confidence; plain verdict if coverage is too poor.
 ## Conflicts
 Rows are never merged: two sources for the same way and kind stay as two rows, the engine applies the stricter and
 names every source (QA conflict flags). The coverage report counts ways where sources disagree.
+
+## As implemented in M1 (additions to the tables above)
+- `restrictions.source_feature_id` (publisher feature id / `way/<id>` / `node/<id>`). A limit tag on a node of a way
+  (e.g. a height barrier) becomes a row on every way containing that node, `raw_tag = node/<id>:<key>`.
+- `match_method` also takes `source_osm_way_id`: the publisher itself gives the OSM way id (NHVR road segments).
+- `crossing` for TMR clearance lines = the TMR line geometrically crosses the OSM road, the road name matches
+  `on_roads`, the road is not itself a bridge, and it has a `passes_under` crossing within 40 m. For BCC / QR
+  points = an OSM `passes_under` crossing within 40 m whose (non-bridge) road name matches the street. Both a
+  crossing and a name are required; nothing is attached by distance alone.
+- `structure_id` matching only uses explicit TMR id keys on the OSM bridge (`tmr:structure_id`, `ref:tmr`, ...);
+  generic `bridge:ref` values (council numbers like `4`) collide with TMR ids and are not used.
+- `passes_under.reason` (why `unknown`: `no_layer_tag:road|structure`, `both_bridges`, `shared_node`,
+  `structure_layer_not_higher`) and `passes_under.geom` (crossing point). Ways that only touch at a common node are
+  a junction, not a crossing.
+- `networks.access_code`, `networks.description`; table `osm_ways` (bridges, ways with limits, crossing
+  participants: id, version, highway, railway, bridge, tunnel, layer raw/int, name, ref, truck_usable, geom);
+  table `build_info`.
+- OSM key parsing: `maxweightrating*` -> `maxweight` variant `weightrating`; `maxbogieweight` -> `max_axle_group`
+  tandem; `:lanes` values -> lowest known lane value; `;` lists -> lowest if all parse, else UNKNOWN;
+  `:conditional` -> one row per `VALUE @ (COND)` part (confidence low). Limits for non-truck classes
+  (`:bus`, `:psv`, `:motorcar`, ...) and descriptive sub-keys (`:note`, `:source`, ...) are not imported.
+- Only ways with at least one node inside the SEQ bbox (151.8, -28.4, 153.6, -26.0) are loaded.
+
+## Running
+`pip install osmium pytest`, then from `pipeline/`:
+`python -m truckmaps_pipeline all --data-dir ../data/local --publish-to ../apps/web/public/data` (fetch CC BY
+sources, build `restrictions-local.gpkg`, `COVERAGE.md`, `restrictions-public.gpkg`, the JSON export). NHVR files in
+`data/local/nhvr/*.gpkg` go into the local store only. Tests: `python -m pytest tests`.
 
 ## Open questions
 1. Engine needs `max_axle_group` in `RestrictionKind` and an `axleGroup` field (check-engine owner).

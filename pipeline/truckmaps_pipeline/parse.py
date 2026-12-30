@@ -26,6 +26,10 @@ DIRECTIONS = {"forward", "backward"}
 # sub-keys that describe a tag rather than give a limit: not imported as limit rows
 META_PARTS = {"note", "source", "description", "fixme", "url", "date", "check_date", "survey", "start_date",
               "end_date", "wikipedia", "wikidata", "ref", "name", "type", "image", "website", "unit"}
+# vehicle-class sub-keys for vehicles that are not trucks: those limits do not apply to trucks, so they are not
+# imported (hgv, goods, trailer, conditional etc. are). Counted as skipped by the loader.
+NON_TRUCK_CLASSES = {"bus", "psv", "motorcar", "motorcycle", "moped", "mofa", "bicycle", "caravan", "coach",
+                     "tourist_bus", "minibus", "taxi", "motorhome", "foot", "horse", "share_taxi", "school_bus"}
 UNKNOWN_WORDS = {"default", "none", "inf", "infinity", "unsigned", "no_sign", "no", "below_default", "unknown",
                  "nolimit", "no_limit", "unlimited", ""}
 
@@ -46,6 +50,7 @@ class TagKey:
     variant: str | None     # e.g. 'physical', 'signed', 'hgv', 'hgv:conditional'
     direction: str          # 'both' | 'forward' | 'backward'
     conditional: bool
+    lanes: bool = False
 
 
 def parse_key(key: str) -> TagKey | None:
@@ -55,7 +60,7 @@ def parse_key(key: str) -> TagKey | None:
     if base not in BASE_KEYS:
         return None
     rest = parts[1:]
-    if any(p in META_PARTS for p in rest):
+    if any(p in META_PARTS or p in NON_TRUCK_CLASSES for p in rest):
         return None
     direction = "both"
     variant_parts = []
@@ -70,7 +75,8 @@ def parse_key(key: str) -> TagKey | None:
     if base == "maxweightrating":
         variant_parts.insert(0, "weightrating")
     variant = ":".join(variant_parts) if variant_parts else None
-    return TagKey(key, base, kind, axle_group, quantity, variant, direction, "conditional" in variant_parts)
+    return TagKey(key, base, kind, axle_group, quantity, variant, direction, "conditional" in variant_parts,
+                  "lanes" in variant_parts)
 
 
 _NUM = r"(\d+(?:\.\d+)?|\.\d+)"
@@ -174,6 +180,15 @@ def parse_value(raw: str, key: TagKey) -> list[ParsedValue]:
             num, unit = parse_single(val, key.quantity)
             rows.append(ParsedValue(num, unit, raw, cond if cond else "(unparsed)", i))
         return rows
+    if key.lanes:
+        # per-lane values 'a|b|c': a truck may use any lane, so the lowest known lane value applies;
+        # empty lanes carry no value; any unparseable lane text is ignored only if another lane parses
+        vals = [parse_single(p, key.quantity) for p in raw.split("|") if p.strip() != ""]
+        known = [v for v in vals if v[0] is not None]
+        if known:
+            best = min(known, key=lambda p: p[0])
+            return [ParsedValue(best[0], best[1], raw, None, 0)]
+        return [ParsedValue(None, None, raw, None, 0)]
     parts = split_semicolons(raw)
     if len(parts) == 1:
         num, unit = parse_single(parts[0], key.quantity)

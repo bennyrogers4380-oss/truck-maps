@@ -47,11 +47,17 @@ Non-OSM clearances (TMR structure clearances, BCC, Queensland Rail) matched by `
 
 ## `ways[id].under`: structures ABOVE that road
 Key = the road driven on (`passes_under.road_way_id`). Each entry:
-`{ "structure": <OSM way id> | "<structure ref>", "status": "under" | "unknown", "source", "confidence", "method" }`.
-`unknown` = a crossing exists but over/under could not be established (no layer tag, equal layers, shared node,
-both bridges): the engine treats it as an UNKNOWN height on the road. A road with an `under` entry and no
-`maxheight` value anywhere is UNKNOWN, never clear. The structure's own `maxheight` (on `ways[structure].r`) limits
-traffic ON the structure; the engine may also apply it to the road under (stricter wins).
+`{ "structure": <OSM way id> | "<structure ref>" | null, "status": "under" | "unknown", "source", "confidence",
+"method", "otherWay"? }`.
+- `under`: the road passes under `structure`. `method` is `osm_layer_crossing` (both layers tagged, confidence
+  high) or `implicit_layer0` (an untagged plain way read as OSM's default layer 0, confidence medium; lead
+  decision 2026-12-30). Structures are any way: road, rail, footway, cycleway, `man_made=bridge`, any status.
+- `unknown`: the road crosses `otherWay` but which is on top could not be settled (shared node, equal layers, an
+  untagged bridge / ramp / tunnel / covered way). `structure` is `null`. The engine treats it as an UNKNOWN height
+  on the road.
+A road with an `under` or `unknown` entry and no `maxheight` value anywhere is UNKNOWN, never clear. The
+structure's own `maxheight` (on `ways[structure].r`) limits traffic ON the structure; the engine may also apply
+it to the road under (stricter wins). Rules: `pipeline/truckmaps_pipeline/passes_under.py`.
 
 ## `unmatched`
 Rows from non-OSM sources that could not be tied to a way by an allowed method. Shown as hazards on the map,
