@@ -215,6 +215,7 @@ def test_hgv_access_loaded_and_exported(tmp_path):
     pub = public.build_public(p, tmp_path / "p.gpkg", log=lambda *a: None)
     doc = json.loads(public.export_json(pub, tmp_path / "o", log=lambda *a: None).read_text(encoding="utf-8"))
     r800 = sorted(doc["ways"]["800"]["r"], key=lambda x: x["id"])
+    r800, gate800 = [x for x in r800 if ":n" not in x["id"]], [x for x in r800 if ":n" in x["id"]]
     assert [(x["id"], x["kind"], x["value"], x["rawValue"], x["rawTag"], x["direction"], x.get("variant"))
             for x in r800] == [
         ("osm-test:hgv_access:w800:-:both", "hgv_access", None, "no", "hgv", "both", None),
@@ -222,10 +223,14 @@ def test_hgv_access_loaded_and_exported(tmp_path):
          "hgv:conditional", "both", "conditional")]
     assert r800[1]["condition"] == "06:00-18:00" and r800[1]["confidence"] == "low"
     assert r800[0]["osmWayVersion"] == 3 and r800[0]["matchMethod"] == "osm_native"
-    r801 = doc["ways"]["801"]["r"]
+    r801 = [x for x in doc["ways"]["801"]["r"] if ":n" not in x["id"]]
+    gate801 = [x for x in doc["ways"]["801"]["r"] if ":n" in x["id"]]
     assert [(x["kind"], x["rawValue"], x["direction"]) for x in r801] == [("hgv_access", "destination", "forward")]
-    # hgv=no on a gate node is not spread onto the ways through it
-    assert all("n2" not in x["id"] for x in r800 + r801)
+    # hgv=no on gate node 2: one row on each way through the node (both ways), method node_on_way, both directions
+    gate = [x for x in gate800 + gate801]
+    assert sorted((x["id"], x["rawValue"], x["rawTag"], x["direction"], x["matchMethod"]) for x in gate) == [
+        ("osm-test:hgv_access:w800:-:both:n2", "no", "node/2:hgv", "both", "node_on_way"),
+        ("osm-test:hgv_access:w801:-:both:n2", "no", "node/2:hgv", "both", "node_on_way")]
 
 
 
