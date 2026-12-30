@@ -61,7 +61,10 @@ Key = the road driven on (`passes_under.road_way_id`). Each entry:
   high) or `implicit_layer0` (an untagged plain way read as OSM's default layer 0, confidence medium; lead
   decision 2026-12-30). Structures are any way: road, rail, footway, cycleway, `man_made=bridge`, any status.
 - `unknown`: the road crosses `otherWay` but which is on top could not be settled (shared node, equal layers, an
-  untagged bridge / ramp / tunnel / covered way). `structure` is `null`. The engine treats it as an UNKNOWN height
+  untagged bridge / ramp / tunnel / covered way). `structure` is `null`. `method: "barrier_only"` = the crossed way is a `barrier=*` or
+  `landuse=*` way (e.g. a layer=1 parapet wall, fence or railing) with no real structure (bridge, `man_made=*`,
+  building, covered way, or any `under` row) crossing the same road within 30 m: the bridge may be unmapped. A
+  barrier crossing next to a real structure is dropped (QA decision 2026-12-30). The engine treats it as an UNKNOWN height
   on the road.
 A road with an `under` or `unknown` entry and no `maxheight` value anywhere is UNKNOWN, never clear. The
 structure's own `maxheight` (on `ways[structure].r`) limits traffic ON the structure; the engine may also apply
