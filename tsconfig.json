@@ -9,5 +9,5 @@
     "isolatedModules": true,
     "types": ["node"]
   },
-  "include": ["packages/check/src", "tests/safety"]
+  "include": ["packages/check/src", "apps/api/src", "tests/safety"]
 }

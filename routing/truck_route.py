@@ -13,7 +13,8 @@ Local HTTP service (127.0.0.1 only; one request at a time):
   POST /route   JSON body: {"from": [lat, lon], "to": [lat, lon], "alternates": 2,
                             "vehicle": {"height_m": 4.3, "width_m": 2.5, "length_m": 19,
                                         "gross_mass_t": 42.5, "axle_load_t": 9, "axle_count": 6,
-                                        "hazmat": false}}
+                                        "hazmat": false},
+                 "exclude_locations": [[lat, lon] | {"lat", "lon", "heading", "bridge"}, ...]}  (optional; max 50)
   GET  /health
 
 Output format: see EDGES.md.
@@ -32,6 +33,7 @@ REPO = HERE.parent
 CONFIG = HERE / "valhalla.json"
 BUILD_INFO = REPO / "data" / "local" / "valhalla" / "BUILD_INFO.txt"
 WAY_LAYERS = REPO / "data" / "local" / "valhalla" / "way_layers.json"
+WAY_ONEWAY = REPO / "data" / "local" / "valhalla" / "way_oneway.json"
 FORMAT_VERSION = "truck-maps.candidates.v1"
 NOTICE = ("Candidate routes from Valhalla truck costing only. Not a safety check: missing OSM tags may be "
           "treated as unrestricted. Every edge must be checked against the restriction store; until then "
@@ -107,6 +109,27 @@ def point(p, name: str) -> dict:
     return {"lat": lat, "lon": lon}
 
 
+def exclude_point(p) -> dict:
+    """[lat, lon] or {"lat", "lon", "heading"?, "bridge"?}. With a heading, Valhalla only snaps to edges running
+    that way (+-20 deg), so a point on a bridge doesn't exclude a road crossing beneath it. "bridge": false adds
+    search_filter.exclude_bridge, so a point on a road doesn't exclude a bridge above it."""
+    if isinstance(p, dict):
+        loc = point([p.get("lat"), p.get("lon")], "exclude_locations[]")
+        h = p.get("heading")
+        if h is not None:
+            if isinstance(h, bool) or not isinstance(h, (int, float)) or not 0 <= h <= 360:
+                raise InputError("exclude_locations[].heading must be 0..360")
+            loc["heading"] = int(round(h)) % 360
+            loc["heading_tolerance"] = 20
+        if p.get("bridge") is False:
+            loc["search_filter"] = {"exclude_bridge": True}
+        elif p.get("bridge") is True:
+            loc["search_filter"] = {"exclude_tunnel": True}
+        loc["radius"] = 0
+        return loc
+    return point(p, "exclude_locations[]")
+
+
 def _layer(raw):
     """OSM layer tag: int when it is a plain integer, else the raw string; None when the way has no tag."""
     if raw is None:
@@ -117,7 +140,7 @@ def _layer(raw):
         return raw
 
 
-def _edge(e: dict, seq: int, layers: dict) -> dict:
+def _edge(e: dict, seq: int, layers: dict, oneway: dict) -> dict:
     fwd = e.get("forward")
     wid = e.get("way_id")
     return {
@@ -131,6 +154,8 @@ def _edge(e: dict, seq: int, layers: dict) -> dict:
         "tunnel": bool(e.get("tunnel", False)),
         "layer": _layer(layers.get(str(wid))) if layers is not None else None,
         "layer_known": layers is not None,
+        "oneway": oneway.get(str(wid)) if oneway is not None else None,
+        "oneway_known": oneway is not None,
         "direction": None if fwd is None else ("forward" if fwd else "backward"),
         "traversability": e.get("traversability"),
         "road_class": e.get("road_class"),
@@ -154,6 +179,9 @@ class Router:
         # None means the sidecar is missing: then every edge says layer_known=false (not "no layer")
         self.layers = (json.loads(WAY_LAYERS.read_text(encoding="utf-8"))["ways"]
                        if WAY_LAYERS.exists() else None)
+        # Same for the raw OSM oneway tag (None = file missing: then the API must treat the route as UNVERIFIED)
+        self.oneway = (json.loads(WAY_ONEWAY.read_text(encoding="utf-8"))["ways"]
+                       if WAY_ONEWAY.exists() else None)
 
     def candidates(self, req: dict) -> dict:
         opts = costing_options(req.get("vehicle") or {})
@@ -162,6 +190,13 @@ class Router:
         n_alt = req.get("alternates", 2)
         if isinstance(n_alt, bool) or not isinstance(n_alt, int) or not 0 <= n_alt <= 3:
             raise InputError("alternates must be an integer 0..3")
+        # Reroute support: points on edges to avoid (the API sends the midpoint of each BLOCKED edge). Valhalla
+        # snaps each point to the nearest edges and leaves them out. This only shapes the candidates; every
+        # candidate is still checked by the check engine.
+        excl = req.get("exclude_locations") or []
+        if not isinstance(excl, list) or len(excl) > 50:
+            raise InputError("exclude_locations must be a list of at most 50 [lat, lon] points")
+        excl = [exclude_point(p) for p in excl]
 
         route_req = {
             "locations": [dict(a, type="break"), dict(b, type="break")],
@@ -171,6 +206,8 @@ class Router:
             "units": "kilometers",
             "directions_type": "none",
         }
+        if excl:
+            route_req["exclude_locations"] = excl
         t0 = time.time()
         resp = self.actor.route(route_req)
         trips = [resp["trip"]] + [alt["trip"] for alt in resp.get("alternates", [])]
@@ -189,7 +226,7 @@ class Router:
                 "filters": {"attributes": TRACE_FILTER, "action": "include"},
                 "units": "kilometers",
             })
-            edges = [_edge(e, k, self.layers) for k, e in enumerate(ta.get("edges", []))]
+            edges = [_edge(e, k, self.layers, self.oneway) for k, e in enumerate(ta.get("edges", []))]
             routes.append({
                 "index": i,
                 "is_alternate": i > 0,
@@ -213,7 +250,8 @@ class Router:
                        "tiles": BUILD_INFO.read_text(encoding="utf-8").strip().splitlines()
                        if BUILD_INFO.exists() else None},
             "request": {"from": [a["lat"], a["lon"]], "to": [b["lat"], b["lon"]],
-                        "vehicle": req["vehicle"], "alternates": n_alt},
+                        "vehicle": req["vehicle"], "alternates": n_alt,
+                        "exclude_locations": excl},
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "elapsed_s": round(time.time() - t0, 3),
             "routes": routes,

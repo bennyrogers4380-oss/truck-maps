@@ -14,7 +14,7 @@ store (SPEC routing logic item 3, safety rule 4).
 | `verification` | string | always `"UNVERIFIED"` here; only the check engine may change a route's status |
 | `notice` | string | the candidate-only warning, for logs |
 | `engine` | object | `name` (`valhalla`), `version`, `costing` (`truck`), `costing_options` actually sent, `tiles` (lines of `BUILD_INFO.txt`: build time, extract name and size, OSM data timestamp, SEQ box) or `null` |
-| `request` | object | echo: `from` `[lat, lon]`, `to`, `vehicle`, `alternates` |
+| `request` | object | echo: `from` `[lat, lon]`, `to`, `vehicle`, `alternates`, `exclude_locations` (reroute points: `[lat, lon]` or `{lat, lon, heading, bridge}`; with a heading Valhalla only snaps to edges running that way +-20 deg, and `bridge: false` adds `exclude_bridge`, so a point on a road never removes a bridge above it and a bridge point never removes the road beneath at a crossing angle) |
 | `generated_at`, `elapsed_s` | string, number | when and how long |
 | `routes` | array | route 0 is Valhalla's best, then up to 3 alternates |
 
@@ -44,6 +44,8 @@ store (SPEC routing logic item 3, safety rule 4).
 | `tunnel` | bool | OSM `tunnel=*` on the way: the truck drives THROUGH/UNDER here |
 | `layer` | int, string or null | the way's raw OSM `layer` tag: an int when it is a plain integer, the raw string otherwise, `null` when the way has **no layer tag**. `null` is not "layer 0"; do not infer. Joined by `way_id` from `data/local/valhalla/way_layers.json` (Valhalla does not keep this tag). |
 | `layer_known` | bool | `false` if the layer file was missing when routing; then `layer` is `null` for every edge and means nothing |
+| `oneway` | string or null | the way's raw OSM `oneway` tag (`yes`, `no`, `-1`, `alternating`, ...), `"implied"` for untagged motorways and roundabouts, `null` when not tagged. From `data/local/valhalla/way_oneway.json` (built with the tiles). The API turns it into the engine's `Edge.oneway`; driving `forward` on `-1` is UNVERIFIED. |
+| `oneway_known` | bool | `false` if the oneway file was missing: the API then makes the route UNVERIFIED |
 | `direction` | `"forward"`, `"backward"` or null | travel direction **relative to the OSM way's node order**: `forward` = driving from the way's first node towards its last. Use it for direction-specific tags (`maxheight:forward`, `oneway`, etc.). Checked on real routes: 1,800+ edges agreed with the OSM node order, 0 disagreed; every `oneway=yes` edge came out `forward`. |
 | `traversability` | string | Valhalla's access on this edge for the travel mode: `forward`, `backward` or `both` (relative to the edge's own direction). Informational. |
 | `road_class` | string | Valhalla class: `motorway`, `trunk`, `primary`, `secondary`, `tertiary`, `unclassified`, `residential`, `service_other` |

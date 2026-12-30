@@ -97,6 +97,8 @@ def main() -> int:
 
     n = way_layers.build(pbf, DATA / "way_layers.json")
     print(f"[build] {n} highway ways with a layer tag", flush=True)
+    n = way_layers.build_oneway(pbf, DATA / "way_oneway.json")
+    print(f"[build] {n} highway ways with a oneway tag (or implied)", flush=True)
 
     # record what was built from (local only)
     (DATA / "BUILD_INFO.txt").write_text(
